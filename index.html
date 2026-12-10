@@ -159,7 +159,7 @@ var busy = 0;
 function loading(on) { busy += on ? 1 : -1; if (busy < 0) busy = 0; $('#loading').classList.toggle('hidden', busy === 0); }
 
 /* >>> DÁN URL WEB APP (kết thúc bằng /exec) CỦA APPS SCRIPT VÀO ĐÂY <<< */
-var API_URL = 'DAN_URL_WEB_APP_EXEC_VAO_DAY';
+var API_URL = 'https://script.google.com/macros/s/AKfycbzgvfz2MtavnISk2YjOvvJt5_4x-v4UILqmUPGwFB7tv6S6g4SMI-vugk2wSHBXhbtf/exec';
 
 function api(action, payload, silent) {
   return new Promise(function (resolve, reject) {
