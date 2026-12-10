@@ -33,8 +33,8 @@ background:radial-gradient(900px 500px at 10% 0%,#2a52b8 0%,transparent 60%),rad
 .login-hero:before{width:520px;height:520px;right:-180px;top:-160px;box-shadow:0 0 0 60px rgba(255,255,255,.03),0 0 0 130px rgba(255,255,255,.02)}
 .login-hero:after{width:380px;height:380px;left:-140px;bottom:-150px;background:rgba(255,255,255,.04)}
 .login-hero>*{position:relative;z-index:1}
-.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:15px;letter-spacing:.2px;opacity:.95;position:absolute;top:34px;left:6vw}
-.brand i{font-style:normal;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:19px}
+.login-brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:15px;letter-spacing:.2px;opacity:.95;position:absolute;top:34px;left:6vw}
+.login-brand i{font-style:normal;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:19px}
 .login-hero h1{font-size:clamp(28px,3.1vw,42px);line-height:1.18;max-width:520px;letter-spacing:-.3px}
 .login-hero p{opacity:.82;max-width:480px;margin:16px 0 0;font-size:clamp(14px,1.2vw,16px)}
 .feat{list-style:none;margin:clamp(20px,4vh,40px) 0 0;padding:0;display:grid;gap:clamp(10px,2vh,16px);max-width:480px}
@@ -128,7 +128,7 @@ td.act{white-space:nowrap}
 .meta{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:12.5px}
 .left-soon{color:var(--warn);font-weight:700}.left-over{color:var(--err);font-weight:700}
 @media(max-width:860px){
- .login-wrap{grid-template-columns:1fr;height:auto;min-height:100dvh;overflow:auto}.login-hero{padding:72px 24px 28px}.brand{left:24px;top:22px}.feat,.hero-foot{display:none}.login-form{padding:20px}
+ .login-wrap{grid-template-columns:1fr;height:auto;min-height:100dvh;overflow:auto}.login-hero{padding:72px 24px 28px}.login-brand{left:24px;top:22px}.feat,.hero-foot{display:none}.login-form{padding:20px}
  .shell{grid-template-columns:1fr}
  .side{position:fixed;left:-250px;width:236px;z-index:40;transition:left .2s}.side.open{left:0}
  .burger{display:inline-block}.grid2{grid-template-columns:1fr}
@@ -159,7 +159,7 @@ var busy = 0;
 function loading(on) { busy += on ? 1 : -1; if (busy < 0) busy = 0; $('#loading').classList.toggle('hidden', busy === 0); }
 
 /* >>> DÁN URL WEB APP (kết thúc bằng /exec) CỦA APPS SCRIPT VÀO ĐÂY <<< */
-var API_URL = 'https://script.google.com/macros/s/AKfycbzgvfz2MtavnISk2YjOvvJt5_4x-v4UILqmUPGwFB7tv6S6g4SMI-vugk2wSHBXhbtf/exec';
+var API_URL = 'DAN_URL_WEB_APP_EXEC_VAO_DAY';
 
 function api(action, payload, silent) {
   return new Promise(function (resolve, reject) {
@@ -349,7 +349,7 @@ function exportSubmissions(ids) {
 /* ---------- Đăng nhập / phiên ---------- */
 function logoutLocal() { TOKEN = null; ME = null; store.del('tk'); renderLogin(); }
 function renderLogin() {
-  $('#app').innerHTML = '<div class="login-wrap"><section class="login-hero"><div class="brand"><i>🎓</i>' + esc(SYS) + '</div>' +
+  $('#app').innerHTML = '<div class="login-wrap"><section class="login-hero"><div class="login-brand"><i>🎓</i>' + esc(SYS) + '</div>' +
     '<h1>Giao bài, theo dõi và thu bài trực tuyến</h1><p>Giáo viên giao bài, đặt hạn và theo dõi tiến độ. Học viên nhận bài, làm bài và nộp bài mọi lúc mọi nơi.</p>' +
     '<ul class="feat"><li><b>📋</b><div>Giao bài hàng loạt<span>Chọn nhiều học viên, đặt thời gian bắt đầu và hạn nộp.</span></div></li>' +
     '<li><b>⏰</b><div>Nhắc nhở tự động<span>Email nhắc giáo viên khi học viên chưa nộp bài.</span></div></li>' +
