@@ -26,13 +26,35 @@ label{display:block;font-weight:600;margin:12px 0 4px;font-size:13px}
 .btn.sm{padding:4px 9px;font-size:12px}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 /* đăng nhập */
-.login-wrap{min-height:100%;display:grid;grid-template-columns:1.1fr 1fr}
-.login-hero{background:var(--navy);color:#fff;padding:56px;display:flex;flex-direction:column;justify-content:center}
-.login-hero h1{font-size:34px;line-height:1.2;max-width:420px}
-.login-hero p{opacity:.8;max-width:420px;margin-top:14px;font-size:15px}
-.login-form{display:flex;align-items:center;justify-content:center;padding:32px}
-.login-card{width:100%;max-width:370px}
-.login-card h2{font-size:22px;margin-bottom:6px}
+.login-wrap{height:100vh;height:100dvh;min-height:560px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);overflow:hidden}
+.login-hero{position:relative;overflow:hidden;color:#fff;padding:0 6vw;display:flex;flex-direction:column;justify-content:center;
+background:radial-gradient(900px 500px at 10% 0%,#2a52b8 0%,transparent 60%),radial-gradient(700px 500px at 100% 100%,#1d4ed8 0%,transparent 55%),linear-gradient(160deg,#12306b,#0b1f4a)}
+.login-hero:before,.login-hero:after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.12);pointer-events:none}
+.login-hero:before{width:520px;height:520px;right:-180px;top:-160px;box-shadow:0 0 0 60px rgba(255,255,255,.03),0 0 0 130px rgba(255,255,255,.02)}
+.login-hero:after{width:380px;height:380px;left:-140px;bottom:-150px;background:rgba(255,255,255,.04)}
+.login-hero>*{position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:15px;letter-spacing:.2px;opacity:.95;position:absolute;top:34px;left:6vw}
+.brand i{font-style:normal;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:19px}
+.login-hero h1{font-size:clamp(28px,3.1vw,42px);line-height:1.18;max-width:520px;letter-spacing:-.3px}
+.login-hero p{opacity:.82;max-width:480px;margin:16px 0 0;font-size:clamp(14px,1.2vw,16px)}
+.feat{list-style:none;margin:clamp(20px,4vh,40px) 0 0;padding:0;display:grid;gap:clamp(10px,2vh,16px);max-width:480px}
+.feat li{display:flex;gap:14px;align-items:flex-start;font-size:14px;opacity:.92}
+.feat b{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;background:rgba(255,255,255,.12);font-size:16px}
+.feat span{display:block;opacity:.72;font-size:12.5px;margin-top:1px}
+.hero-foot{position:absolute;left:6vw;bottom:26px;font-size:12px;opacity:.55}
+.login-form{display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(180deg,#f7f9fd,#eef2f9)}
+.login-card{width:100%;max-width:400px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(24px,4.5vh,40px) 36px;box-shadow:0 18px 50px rgba(18,48,107,.12)}
+.login-card .ico{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--blue-soft);color:var(--blue);font-size:22px;margin-bottom:14px}
+.login-card h2{font-size:24px;margin-bottom:4px}
+.login-card label{margin-top:clamp(10px,2vh,16px)}
+.login-card input{padding:10px 12px;border-radius:8px;background:#f9fafc}
+.login-card input:focus{background:#fff}
+.pw{position:relative}.pw input{padding-right:64px}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--blue);font-weight:600;font-size:12.5px;cursor:pointer;padding:6px 8px;border-radius:6px}
+.pw button:hover{background:var(--blue-soft)}
+.login-card .btn.primary{padding:11px 14px;font-size:15px;border-radius:8px;box-shadow:0 6px 16px rgba(29,78,216,.28)}
+.login-note{margin-top:16px;font-size:12.5px;color:var(--mute);text-align:center}
+@media(max-height:680px){.feat span,.hero-foot{display:none}.login-card .ico{display:none}}
 .err-line{color:var(--err);min-height:20px;margin-top:10px}
 /* khung ứng dụng */
 .shell{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
@@ -106,7 +128,7 @@ td.act{white-space:nowrap}
 .meta{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:12.5px}
 .left-soon{color:var(--warn);font-weight:700}.left-over{color:var(--err);font-weight:700}
 @media(max-width:860px){
- .login-wrap{grid-template-columns:1fr}.login-hero{padding:28px}
+ .login-wrap{grid-template-columns:1fr;height:auto;min-height:100dvh;overflow:auto}.login-hero{padding:72px 24px 28px}.brand{left:24px;top:22px}.feat,.hero-foot{display:none}.login-form{padding:20px}
  .shell{grid-template-columns:1fr}
  .side{position:fixed;left:-250px;width:236px;z-index:40;transition:left .2s}.side.open{left:0}
  .burger{display:inline-block}.grid2{grid-template-columns:1fr}
@@ -137,7 +159,7 @@ var busy = 0;
 function loading(on) { busy += on ? 1 : -1; if (busy < 0) busy = 0; $('#loading').classList.toggle('hidden', busy === 0); }
 
 /* >>> DÁN URL WEB APP (kết thúc bằng /exec) CỦA APPS SCRIPT VÀO ĐÂY <<< */
-var API_URL = 'https://script.google.com/macros/s/AKfycbzgvfz2MtavnISk2YjOvvJt5_4x-v4UILqmUPGwFB7tv6S6g4SMI-vugk2wSHBXhbtf/exec';
+var API_URL = 'DAN_URL_WEB_APP_EXEC_VAO_DAY';
 
 function api(action, payload, silent) {
   return new Promise(function (resolve, reject) {
@@ -236,14 +258,110 @@ function exportXlsx(params) {
   call('report.export', params).then(function (r) { downloadB64(r.filename, r.base64, XLSX_MIME); toast('Đã xuất tệp Excel.', 'ok'); }).catch(function () { });
 }
 
+
+/* ---------- Xuất bài làm (1 hoặc nhiều học viên) ---------- */
+function b64ToU8(b64) { var bin = atob(b64), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+var CRC_T = null;
+function crc32(u8) {
+  if (!CRC_T) { CRC_T = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; } }
+  var crc = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) crc = CRC_T[(crc ^ u8[i]) & 255] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+/** Tạo ZIP (không nén, tên tệp UTF-8) – không cần thư viện ngoài. files: [{name, data:Uint8Array}] */
+function makeZip(files) {
+  var enc = new TextEncoder(), parts = [], central = [], offset = 0, now = new Date();
+  var dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  var dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  files.forEach(function (f) {
+    var nb = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    var h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true);
+    h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+    parts.push(h.buffer, nb, f.data);
+    var c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, sz, true); c.setUint32(24, sz, true);
+    c.setUint16(28, nb.length, true); c.setUint32(42, offset, true);
+    central.push(c.buffer, nb);
+    offset += 30 + nb.length + sz;
+  });
+  var csize = 0; central.forEach(function (x) { csize += x.byteLength || x.length; });
+  var e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, offset, true);
+  return new Blob(parts.concat(central, [e.buffer]), { type: 'application/zip' });
+}
+function safeName(s, n) { return String(s || '').replace(/[\\\/:*?"<>|\r\n]/g, '_').trim().slice(0, n || 60) || 'khong-ten'; }
+/** Tệp Word (.doc) chứa nội dung bài làm của 1 học viên. */
+function submissionDoc(it) {
+  var br = function (t) { return esc(t).replace(/\r?\n/g, '<br>'); };
+  var row = function (k, v) { return '<tr><td style="width:150pt;border:1px solid #999;padding:4pt;background:#eef2ff"><b>' + k + '</b></td><td style="border:1px solid #999;padding:4pt">' + v + '</td></tr>'; };
+  var h = '\ufeff<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>' + esc(it.AssignmentTitle) + '</title>' +
+    '<style>body{font-family:Arial,sans-serif;font-size:12pt}table{border-collapse:collapse;width:100%}h2{color:#12306b}</style></head><body>' +
+    '<h2>' + esc(it.AssignmentTitle) + '</h2><table>' +
+    row('Học viên', esc(it.StudentName) + ' (' + esc(it.StudentID) + ')') + row('Trạng thái', esc(ST_LABEL[it.Status] || it.Status) + (it.IsLate ? ' – nộp trễ' : '') + (it.IsDraft ? ' – bản nháp, chưa nộp' : '')) +
+    row('Ngày giao', fmtDT(it.AssignedAt)) + row('Hạn hoàn thành', fmtDT(it.DueAt)) + row('Bắt đầu làm', fmtDT(it.StartedAt)) + row('Thời điểm nộp', fmtDT(it.SubmittedAt)) + '</table>' +
+    '<h3>Nội dung bài làm</h3>' + (it.TextContent ? '<p>' + br(it.TextContent) + '</p>' : '<p><i>(Không có nội dung văn bản)</i></p>') +
+    (it.LinkURL ? '<p><b>Đường dẫn:</b> <a href="' + esc(it.LinkURL) + '">' + esc(it.LinkURL) + '</a></p>' : '') +
+    (it.FileName ? '<p><b>Tệp đính kèm:</b> ' + esc(it.FileName) + ' (xem tệp cùng thư mục)</p>' : '') + '</body></html>';
+  return new TextEncoder().encode(h);
+}
+/** Xuất bài làm theo danh sách DetailID: 1 học viên chỉ có văn bản -> 1 tệp .doc; còn lại -> ZIP theo từng học viên. */
+function exportSubmissions(ids) {
+  if (!ids.length) return toast('Hãy chọn ít nhất một bài làm.', 'err');
+  if (ids.length > 100) return toast('Mỗi lần xuất tối đa 100 bài làm.', 'err');
+  loading(true);
+  api('details.export', { detailIds: ids }, true).then(function (items) {
+    if (!items.length) { loading(false); return toast('Các bài đã chọn chưa có nội dung bài làm.', 'err'); }
+    var files = [], miss = [], i = 0, multiAsg = {};
+    items.forEach(function (it) { multiAsg[it.AssignmentID] = 1; });
+    var multi = Object.keys(multiAsg).length > 1;
+    function next() {
+      if (i >= items.length) return finish();
+      var it = items[i++], dir = (multi ? safeName(it.AssignmentTitle) + '/' : '') + safeName(it.StudentName) + '_' + it.DetailID + '/';
+      it._dir = dir; files.push({ name: dir + 'bai-lam.doc', data: submissionDoc(it) });
+      if (!it.HasFile) return next();
+      api('file.get', { DetailID: it.DetailID, kind: 'submission' }, true).then(function (f) {
+        files.push({ name: dir + safeName(f.name, 120), data: b64ToU8(f.b64) }); next();
+      }).catch(function (e) { miss.push(it.StudentName + ': ' + e.message); next(); });
+    }
+    function finish() {
+      loading(false);
+      var stamp = new Date(), tag = stamp.getFullYear() + pad(stamp.getMonth() + 1) + pad(stamp.getDate()) + '_' + pad(stamp.getHours()) + pad(stamp.getMinutes());
+      if (items.length === 1 && files.length === 1) {
+        saveBlob(safeName(items[0].StudentName) + '_' + safeName(items[0].AssignmentTitle, 40) + '.doc', new Blob([files[0].data], { type: 'application/msword' }));
+      } else {
+        if (items.length > 1) {
+          var q = function (v) { v = String(v == null ? '' : v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+          var head = ['STT', 'Mã học viên', 'Học viên', 'Bài tập', 'Trạng thái', 'Nộp trễ', 'Ngày giao', 'Hạn hoàn thành', 'Thời điểm nộp', 'Có văn bản', 'Đường dẫn', 'Tệp đính kèm'];
+          var rows = items.map(function (it, k) { return [k + 1, it.StudentID, it.StudentName, it.AssignmentTitle, ST_LABEL[it.Status] || it.Status, it.IsLate ? 'Có' : '', fmtDT(it.AssignedAt), fmtDT(it.DueAt), fmtDT(it.SubmittedAt), it.TextContent ? 'Có' : '', it.LinkURL, it.FileName]; });
+          files.unshift({ name: 'tong-hop.csv', data: new TextEncoder().encode('\ufeff' + [head].concat(rows).map(function (r) { return r.map(q).join(','); }).join('\r\n')) });
+        }
+        saveBlob('bai-lam_' + tag + '.zip', makeZip(files));
+      }
+      toast('Đã xuất ' + items.length + ' bài làm.', 'ok');
+      if (miss.length) modal('Một số tệp không tải được', '<ul>' + miss.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>');
+    }
+    next();
+  }).catch(function (e) { loading(false); toast(e.message, 'err'); });
+}
+
 /* ---------- Đăng nhập / phiên ---------- */
 function logoutLocal() { TOKEN = null; ME = null; store.del('tk'); renderLogin(); }
 function renderLogin() {
-  $('#app').innerHTML = '<div class="login-wrap"><section class="login-hero"><h1>' + esc(SYS) + '</h1><p>Giáo viên giao bài, đặt hạn và theo dõi tiến độ. Học viên nhận bài, làm bài và nộp bài trực tuyến.</p></section>' +
-    '<section class="login-form"><div class="login-card"><h2>Đăng nhập</h2><span style="color:var(--mute)">Dùng tài khoản do giáo viên cấp.</span>' +
-    '<label for="lu">Tên đăng nhập</label><input id="lu" autocomplete="username" autocapitalize="none">' +
-    '<label for="lp">Mật khẩu</label><input id="lp" type="password" autocomplete="current-password">' +
-    '<div class="err-line" id="le"></div><button class="btn primary" id="lb" style="width:100%;margin-top:6px">Đăng nhập</button></div></section></div>';
+  $('#app').innerHTML = '<div class="login-wrap"><section class="login-hero"><div class="brand"><i>🎓</i>' + esc(SYS) + '</div>' +
+    '<h1>Giao bài, theo dõi và thu bài trực tuyến</h1><p>Giáo viên giao bài, đặt hạn và theo dõi tiến độ. Học viên nhận bài, làm bài và nộp bài mọi lúc mọi nơi.</p>' +
+    '<ul class="feat"><li><b>📋</b><div>Giao bài hàng loạt<span>Chọn nhiều học viên, đặt thời gian bắt đầu và hạn nộp.</span></div></li>' +
+    '<li><b>⏰</b><div>Nhắc nhở tự động<span>Email nhắc giáo viên khi học viên chưa nộp bài.</span></div></li>' +
+    '<li><b>📦</b><div>Xem và xuất bài làm<span>Tải bài làm của một hoặc nhiều học viên.</span></div></li></ul>' +
+    '<div class="hero-foot">© ' + new Date().getFullYear() + ' ' + esc(SYS) + '</div></section>' +
+    '<section class="login-form"><div class="login-card"><div class="ico">🔑</div><h2>Đăng nhập</h2><span style="color:var(--mute)">Dùng tài khoản do giáo viên cấp.</span>' +
+    '<label for="lu">Tên đăng nhập</label><input id="lu" autocomplete="username" autocapitalize="none" placeholder="Nhập tên đăng nhập">' +
+    '<label for="lp">Mật khẩu</label><div class="pw"><input id="lp" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu"><button type="button" id="lt" tabindex="-1">Hiện</button></div>' +
+    '<div class="err-line" id="le"></div><button class="btn primary" id="lb" style="width:100%;margin-top:6px">Đăng nhập</button>' +
+    '<div class="login-note">Quên mật khẩu? Hãy liên hệ giáo viên để được cấp lại.</div></div></section></div>';
+  $('#lt').onclick = function () { var i = $('#lp'), h = i.type === 'password'; i.type = h ? 'text' : 'password'; this.textContent = h ? 'Ẩn' : 'Hiện'; };
+  $('#lu').focus();
   var go = function () {
     $('#le').textContent = '';
     api('auth.login', { username: $('#lu').value, password: $('#lp').value }).then(function (r) {
@@ -461,22 +579,51 @@ function assignForm(a, done) {
 
 /* ---------- Theo dõi bài làm ---------- */
 TV.tracking = function () {
-  var st = { page: 1, size: 15 };
+  var st = { page: 1, size: 15 }, sel = {}, pageIds = [];
   call('assignments.list').then(function (asg) {
-    main('<div class="page-head"><h2>Theo dõi bài làm</h2><button class="btn" id="bx">Xuất Excel</button></div><div class="card"><div class="filters">' +
+    main('<div class="page-head"><h2>Theo dõi bài làm</h2><div class="btns"><button class="btn primary" id="bs" disabled>Xuất bài làm đã chọn (0)</button><button class="btn" id="ba">Chọn tất cả bài đã nộp (theo bộ lọc)</button><button class="btn" id="bx">Xuất Excel</button></div></div><div class="card"><div class="filters">' +
       '<div><label>Học viên</label><input id="q" placeholder="Tên học viên"></div><div><label>Bài tập</label><select id="a"><option value="">Tất cả</option>' + asg.map(function (a) { return '<option value="' + a.AssignmentID + '">' + esc(a.Title) + '</option>'; }).join('') + '</select></div>' +
       '<div><label>Trạng thái</label><select id="s"><option value="">Tất cả</option>' + ['Assigned', 'InProgress', 'Submitted', 'Overdue', 'Cancelled'].map(function (k) { return '<option value="' + k + '">' + ST_LABEL[k] + '</option>'; }).join('') + '</select></div>' +
       '<div><label>Giao từ ngày</label><input type="date" id="af"></div><div><label>Giao đến ngày</label><input type="date" id="at"></div><div><label>Hạn từ ngày</label><input type="date" id="df"></div><div><label>Hạn đến ngày</label><input type="date" id="dt"></div>' +
       '<div><button class="btn primary" id="go">Lọc</button> <button class="btn" id="rs">Xóa lọc</button></div></div><div id="tb"></div><div id="pg"></div></div>');
     var day = function (id, end) { var v = $(id).value; return v ? new Date(v + (end ? 'T23:59:59' : 'T00:00:00')).toISOString() : ''; };
+    function params(page, size) { return { q: $('#q').value, assignmentId: $('#a').value, status: $('#s').value, assignedFrom: day('#af'), assignedTo: day('#at', 1), dueFrom: day('#df'), dueTo: day('#dt', 1), page: page, size: size }; }
+    function updSel() {
+      var n = Object.keys(sel).length; $('#bs').disabled = !n; $('#bs').textContent = 'Xuất bài làm đã chọn (' + n + ')';
+      var all = $('#ca'); if (all) { var c = pageIds.filter(function (i) { return sel[i]; }).length; all.checked = pageIds.length > 0 && c === pageIds.length; all.indeterminate = c > 0 && c < pageIds.length; }
+    }
     function load() {
-      call('details.list', { q: $('#q').value, assignmentId: $('#a').value, status: $('#s').value, assignedFrom: day('#af'), assignedTo: day('#at', 1), dueFrom: day('#df'), dueTo: day('#dt', 1), page: st.page, size: st.size }).then(function (r) {
-        $('#tb').innerHTML = table([['STT', function (x, i) { return (r.page - 1) * r.size + i + 1; }], ['Học viên', function (x) { return '<b>' + esc(x.StudentName) + '</b>'; }], ['Bài tập', function (x) { return esc(x.AssignmentTitle); }],
+      call('details.list', params(st.page, st.size)).then(function (r) {
+        pageIds = r.rows.filter(function (x) { return x.Status === 'Submitted'; }).map(function (x) { return x.DetailID; });
+        $('#tb').innerHTML = table([['<input type="checkbox" id="ca" title="Chọn các bài đã nộp trong trang">', function (x) { return x.Status === 'Submitted' ? '<input type="checkbox" class="rk" data-id="' + x.DetailID + '"' + (sel[x.DetailID] ? ' checked' : '') + '>' : ''; }, 'act'], ['STT', function (x, i) { return (r.page - 1) * r.size + i + 1; }], ['Học viên', function (x) { return '<b>' + esc(x.StudentName) + '</b>'; }], ['Bài tập', function (x) { return esc(x.AssignmentTitle); }],
           ['Ngày giao', function (x) { return fmtDT(x.AssignedAt); }], ['Hạn hoàn thành', function (x) { return fmtDT(x.DueAt); }], ['Bắt đầu làm', function (x) { return fmtDT(x.StartedAt); }], ['Nộp bài', function (x) { return fmtDT(x.SubmittedAt); }],
           ['Trạng thái', function (x) { return badge(x.Status, x.IsLate); }], ['', function (x) { return '<button class="btn sm" data-act="view" data-id="' + x.DetailID + '">Chi tiết</button>'; }, 'act']], r.rows, 'Không có bản ghi phù hợp.');
         pager($('#pg'), r.total, r.page, r.size, function (p) { st.page = p; load(); });
+        updSel();
       }).catch(function () { });
     }
+    $('#tb').onchange = function (e) {
+      var t = e.target;
+      if (t.id === 'ca') pageIds.forEach(function (i) { if (t.checked) sel[i] = 1; else delete sel[i]; });
+      else if (t.classList.contains('rk')) { if (t.checked) sel[t.dataset.id] = 1; else delete sel[t.dataset.id]; }
+      else return;
+      $('#tb').querySelectorAll('.rk').forEach(function (c) { c.checked = !!sel[c.dataset.id]; }); updSel();
+    };
+    $('#bs').onclick = function () { exportSubmissions(Object.keys(sel)); };
+    $('#ba').onclick = function () {
+      var acc = []; loading(true);
+      (function more(pg) {
+        api('details.list', params(pg, 100), true).then(function (r) {
+          r.rows.forEach(function (x) { if (x.Status === 'Submitted') acc.push(x.DetailID); });
+          if (pg * r.size < r.total && acc.length < 100) return more(pg + 1);
+          loading(false);
+          if (!acc.length) return toast('Không có bài đã nộp nào theo bộ lọc hiện tại.', 'err');
+          acc = acc.slice(0, 100); acc.forEach(function (i) { sel[i] = 1; });
+          $('#tb').querySelectorAll('.rk').forEach(function (c) { c.checked = !!sel[c.dataset.id]; }); updSel();
+          toast('Đã chọn ' + acc.length + ' bài đã nộp (tối đa 100 mỗi lần xuất).', 'ok');
+        }).catch(function (e) { loading(false); toast(e.message, 'err'); });
+      })(1);
+    };
     $('#go').onclick = function () { st.page = 1; load(); };
     $('#rs').onclick = TV.tracking;
     $('#bx').onclick = function () { exportXlsx({ type: 'detail', assignmentId: $('#a').value }); };
@@ -494,9 +641,11 @@ function detailDialog(id, done) {
     else body += (s.TextContent ? '<div class="pre">' + esc(s.TextContent) + '</div>' : '') + (s.LinkURL ? '<p>Đường dẫn: <a href="' + esc(s.LinkURL) + '" target="_blank" rel="noopener noreferrer">' + esc(s.LinkURL) + '</a></p>' : '') +
       (s.FileName ? '<p>Tệp: <b>' + esc(s.FileName) + '</b> <button class="btn sm" id="df">Tải về</button></p>' : '') + (s.SavedAt ? '<small style="color:var(--mute)">Lưu lần cuối ' + fmtDT(s.SavedAt) + ' · phiên bản ' + s.Version + '</small>' : '');
     body += '<h3 style="margin-top:14px">Lịch sử thao tác</h3>' + table([['Thời gian', function (h) { return fmtDT(h.At); }], ['Thao tác', function (h) { return esc(h.Action); }], ['Chi tiết', function (h) { return esc(h.Detail); }]], v.history, 'Chưa có lịch sử.');
-    if (d.Status !== 'Submitted' && d.Status !== 'Cancelled') body += '<div class="mf"><button class="btn danger" id="cx">Hủy giao bài</button><button class="btn primary" id="ad">Điều chỉnh thời hạn</button></div>';
+    var canAdj = d.Status !== 'Submitted' && d.Status !== 'Cancelled';
+    if (s || canAdj) body += '<div class="mf">' + (canAdj ? '<button class="btn danger" id="cx">Hủy giao bài</button><button class="btn" id="ad">Điều chỉnh thời hạn</button>' : '') + (s ? '<button class="btn primary" id="ex">Xuất bài làm</button>' : '') + '</div>';
     var m = modal('Chi tiết bài làm', body, { wide: true });
     if (m.$('#df')) m.$('#df').onclick = function () { downloadFile(id, 'submission'); };
+    if (m.$('#ex')) m.$('#ex').onclick = function () { exportSubmissions([id]); };
     if (m.$('#cx')) m.$('#cx').onclick = function () { confirmBox('Hủy bài đã giao cho <b>' + esc(v.student.FullName) + '</b>? Học viên sẽ không còn thấy bài này.', 'Hủy giao bài', true).then(function (ok) { if (ok) call('details.cancel', { DetailID: id }, 'Đã hủy giao bài.').then(function () { m.close(); done(); }).catch(function () { }); }); };
     if (m.$('#ad')) m.$('#ad').onclick = function () {
       var m2 = modal('Điều chỉnh bài đã giao', '<label>Bắt đầu</label><input type="datetime-local" id="s" value="' + toLocalInput(d.StartAt) + '"><label>Thời hạn hoàn thành</label><input type="datetime-local" id="e" value="' + toLocalInput(d.DueAt) + '"><label><input type="checkbox" id="l"' + (d.AllowLate ? ' checked' : '') + '> Cho phép nộp trễ</label><div class="mf"><button class="btn" id="c">Hủy</button><button class="btn primary" id="k">Lưu</button></div>');
