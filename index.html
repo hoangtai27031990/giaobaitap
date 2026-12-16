@@ -144,6 +144,7 @@ td.act{white-space:nowrap}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -236,7 +237,7 @@ function bind(root, map) {
     var f = map[b.dataset.act]; if (f) f(b.dataset.id, b);
   };
 }
-function main(html) { $('#main').innerHTML = html; window.scrollTo(0, 0); }
+function main(html) { $('#main').innerHTML = html; wireTabs(); window.scrollTo(0, 0); }
 function fileToB64(file) {
   return new Promise(function (res, rej) {
     if (file.size > 5 * 1024 * 1024) return rej(new Error('Tệp vượt quá 5 MB.'));
@@ -447,7 +448,7 @@ TV.dashboard = function () {
 /* ---------- Học viên ---------- */
 TV.students = function () {
   var st = { q: '', status: '', page: 1, size: 15, all: [] };
-  main('<div class="page-head"><h2>Quản lý học viên</h2><div class="btns"><button class="btn" id="bx">Xuất Excel</button><button class="btn" id="bb">Tạo hàng loạt</button><button class="btn primary" id="bn">+ Tạo học viên</button></div></div>' +
+  main(stTabs('students') + '<div class="page-head"><h2>Quản lý học viên</h2><div class="btns"><button class="btn" id="bx">Xuất Excel</button><button class="btn" id="bb">Tạo hàng loạt</button><button class="btn primary" id="bn">+ Tạo học viên</button></div></div>' +
     '<div class="card"><div class="filters"><div><label>Tìm kiếm</label><input id="fq" placeholder="Tên, tên đăng nhập, email, mã"></div><div><label>Trạng thái</label><select id="fs"><option value="">Tất cả</option><option value="Active">Hoạt động</option><option value="Locked">Đã khóa</option></select></div></div><div id="tb"></div><div id="pg"></div></div>');
   function draw() {
     var q = st.q.toLowerCase();
@@ -852,6 +853,205 @@ function teacherForm(u, done) {
               : call('teachers.create', { fullName: m.$('#n').value, email: m.$('#e').value, username: m.$('#un').value, password: m.$('#pw').value });
     p.then(function (r) { m.close(); if (!u) showCreds(r); done(); }).catch(function () { });
   };
+}
+
+/* ========== Theo dõi đào tạo học viên (Co.op Food / Bách Hóa) ==========
+ * DÁN NGUYÊN KHỐI NÀY vào index.html, ngay TRƯỚC dòng `boot();` */
+var TR_CHAIN = { CF: 'Co.op Food', BH: 'Bách Hóa' }, TR_ROLE = { NVBH: 'Nhân viên bán hàng', CHT: 'Cửa hàng trưởng' };
+var TR_ST = { Done: ['Submitted', 'Hoàn thành'], Overdue: ['Overdue', 'Quá hạn'], Soon: ['InProgress', 'Sắp đến hạn'], Pending: ['Assigned', 'Chưa đến hạn'], NotStarted: ['Cancelled', 'Chưa bắt đầu'], InProgress: ['Assigned', 'Đang đào tạo'] };
+function trBadge(s) { var x = TR_ST[s] || ['Cancelled', s]; return '<span class="badge b-' + x[0] + '">' + x[1] + '</span>'; }
+function fmtD(s) { return s ? String(s).slice(0, 10).split('-').reverse().join('/') : '—'; }
+function daysText(n) { return n < 0 ? 'trễ ' + (-n) + ' ngày' : (n === 0 ? 'hôm nay' : 'còn ' + n + ' ngày'); }
+function stTabs(cur) {
+  return '<div class="tabs"><button data-go="students"' + (cur === 'students' ? ' class="on"' : '') + '>Tài khoản làm bài</button><button data-go="trainees"' + (cur === 'trainees' ? ' class="on"' : '') + '>Theo dõi đào tạo</button></div>';
+}
+function wireTabs() {
+  document.querySelectorAll('.tabs button[data-go]').forEach(function (b) { b.onclick = function () { (b.dataset.go === 'trainees' ? TV.trainees : TV.students)(); }; });
+}
+
+/* ---------- Đọc file Excel ---------- */
+function normH(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function cleanS(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+function mkYMD(y, m, d) {
+  var t = new Date(Date.UTC(y, m - 1, d));
+  return (t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d) ? y + '-' + pad(m) + '-' + pad(d) : '';
+}
+/** Ô ngày: số serial Excel hoặc chữ dd/mm/yyyy | yyyy-mm-dd -> 'yyyy-mm-dd' ('' nếu sai). */
+function cellYMD(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'number') { var o = XLSX.SSF.parse_date_code(v); return o ? mkYMD(o.y, o.m, o.d) : ''; }
+  var s = String(v).trim(), m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(s);
+  if (m) return mkYMD(+m[3], +m[2], +m[1]);
+  m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  return m ? mkYMD(+m[1], +m[2], +m[3]) : '';
+}
+/** Mỗi sheet: tự tìm dòng tiêu đề có "Mã HS", ánh xạ cột theo tên (không phụ thuộc vị trí cột). */
+function parseTraineeBook(wb) {
+  var out = [];
+  wb.SheetNames.forEach(function (name) {
+    var rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '' }), hi = -1, i;
+    for (i = 0; i < Math.min(rows.length, 30); i++) {
+      if (rows[i].some(function (c) { return normH(c) === 'ma hs'; })) { hi = i; break; }
+    }
+    if (hi < 0) return;
+    var col = {};
+    rows[hi].forEach(function (c, j) {
+      var h = normH(c), k = h === 'ma hs' ? 'code' : h === 'ho' ? 'last' : h === 'ten' ? 'first' : h === 'chuc danh' ? 'title' : h === 'noi hv' ? 'place' : h.indexOf('ngay hv') === 0 ? 'start' : '';
+      if (k && col[k] === undefined) col[k] = j;
+    });
+    var need = { code: 'Mã HS', last: 'Họ', first: 'Tên', title: 'Chức danh', start: 'Ngày HV (CD)' };
+    var miss = Object.keys(need).filter(function (k) { return col[k] === undefined; }).map(function (k) { return need[k]; });
+    if (miss.length) { out.push({ sheet: name, row: hi + 1, code: '', err: 'Thiếu cột: ' + miss.join(', ') }); return; }
+    rows.slice(hi + 1).forEach(function (x, n) {
+      var g = function (k) { return col[k] === undefined ? '' : x[col[k]]; };
+      var code = cleanS(g('code')), tRaw = g('title');
+      if (!code || typeof tRaw === 'number') return;          // bỏ dòng trống, dòng tiêu đề phụ, dòng đánh số cột
+      var title = cleanS(tRaw);
+      var it = { sheet: name, row: hi + n + 2, code: code, last: cleanS(g('last')), first: cleanS(g('first')), title: title, place: cleanS(g('place')),
+                 startDate: cellYMD(g('start')), err: '' };
+      it.role = /CHT/i.test(title) ? 'CHT' : (/NVBH/i.test(title) ? 'NVBH' : '');
+      it.auto = /^CF/i.test(title) ? 'CF' : 'BH';
+      if (!it.last && !it.first) it.err = 'Thiếu họ tên';
+      else if (!it.role) it.err = 'Chức danh "' + title + '" chưa hỗ trợ (chỉ NVBH, CHT)';
+      else if (!it.startDate) it.err = 'Ngày HV không hợp lệ';
+      out.push(it);
+    });
+  });
+  return out;
+}
+
+function traineeImport(done) {
+  var items = [], names = [], skip = {};
+  var m = modal('Nhập học viên từ Excel',
+    '<p style="color:var(--mute)">Đọc các cột <b>Mã HS, Họ, Tên, Chức danh, Nơi HV, Ngày HV (CD)</b>. Ngày HV (CD) là ngày bắt đầu đào tạo. Học viên trùng Mã HS sẽ được cập nhật, tiến độ cũ được giữ.</p>' +
+    '<div class="filters"><div><label>Tệp Excel (.xlsx)</label><input type="file" id="xf" accept=".xlsx,.xls"></div><div><label>Chuỗi</label><select id="xc"><option value="">Tự nhận theo Chức danh (CF- = Co.op Food, còn lại = Bách Hóa)</option><option value="CF">Tất cả là Co.op Food</option><option value="BH">Tất cả là Bách Hóa</option></select></div></div>' +
+    '<div id="xs"></div><div id="xp"></div><div class="mf"><button class="btn" id="xcn">Hủy</button><button class="btn primary" id="xok" disabled>Nhập</button></div>', { wide: true, sticky: true });
+  m.$('#xcn').onclick = m.close;
+  function render() {
+    var chain = m.$('#xc').value, use = items.filter(function (x) { return !skip[x.sheet]; });
+    use.forEach(function (x) { x.chain = chain || x.auto; });
+    var ok = use.filter(function (x) { return !x.err; });
+    m.$('#xs').innerHTML = names.map(function (n, i) {
+      return '<label style="font-weight:400;display:inline-flex;gap:6px;margin-right:16px"><input type="checkbox" data-i="' + i + '"' + (skip[n] ? '' : ' checked') + '> Sheet "' + esc(n) + '" (' + items.filter(function (x) { return x.sheet === n; }).length + ' dòng)</label>';
+    }).join('');
+    m.$('#xs').querySelectorAll('input[data-i]').forEach(function (c) { c.onchange = function () { skip[names[+c.dataset.i]] = !c.checked; render(); }; });
+    m.$('#xp').innerHTML = '<div class="note" style="background:var(--ok-bg);color:var(--ok)">Hợp lệ: <b>' + ok.length + '</b> · Lỗi (sẽ bỏ qua): <b>' + (use.length - ok.length) + '</b></div>' +
+      table([['Sheet', function (x) { return esc(x.sheet); }], ['Dòng', function (x) { return x.row; }], ['Mã HS', function (x) { return esc(x.code); }], ['Họ và tên', function (x) { return esc((x.last || '') + ' ' + (x.first || '')); }],
+        ['Chuỗi', function (x) { return x.err ? '' : TR_CHAIN[x.chain]; }], ['Chức danh', function (x) { return esc(x.title || '') + (x.role ? ' <small style="color:var(--mute)">(' + TR_ROLE[x.role] + ')</small>' : ''); }],
+        ['Nơi HV', function (x) { return esc(x.place || ''); }], ['Bắt đầu', function (x) { return fmtD(x.startDate); }], ['Lỗi', function (x) { return x.err ? '<span class="late">' + esc(x.err) + '</span>' : ''; }]],
+        use.slice(0, 300), 'Không có dòng nào.').replace('class="tablewrap"', 'class="tablewrap" style="max-height:320px"');
+    m.$('#xok').disabled = !ok.length;
+    m.$('#xok').textContent = 'Nhập ' + ok.length + ' học viên';
+    m.$('#xok').onclick = function () {
+      if (ok.length > 500) return toast('Mỗi lần nhập tối đa 500 học viên. Hãy bỏ chọn bớt sheet.', 'err');
+      call('trainees.import', { items: ok.map(function (x) { return { code: x.code, last: x.last, first: x.first, title: x.title, place: x.place, startDate: x.startDate, chain: x.chain, role: x.role }; }) }).then(function (r) {
+        m.close(); toast('Thêm mới ' + r.created + ', cập nhật ' + r.updated + ' học viên.', 'ok');
+        if (r.errors.length) modal('Một số dòng bị bỏ qua', '<ul>' + r.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>');
+        done();
+      }).catch(function () { });
+    };
+  }
+  m.$('#xc').onchange = render;
+  m.$('#xf').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    if (!window.XLSX) return toast('Không tải được thư viện đọc Excel. Hãy kiểm tra mạng rồi tải lại trang.', 'err');
+    f.arrayBuffer().then(function (buf) {
+      var wb = XLSX.read(buf, { type: 'array' });
+      items = parseTraineeBook(wb); skip = {};
+      names = wb.SheetNames.filter(function (n) { return items.some(function (x) { return x.sheet === n; }); });
+      names.forEach(function (n) { if (['mau', 'dien giai'].indexOf(normH(n)) >= 0) skip[n] = true; });   // sheet MAU / diễn giải mặc định bỏ qua
+      if (!items.length) toast('Không tìm thấy bảng có cột "Mã HS" trong tệp.', 'err');
+      render();
+    }).catch(function () { toast('Không đọc được tệp Excel.', 'err'); });
+  };
+}
+
+/* ---------- Màn hình theo dõi ---------- */
+TV.trainees = function () {
+  var st = { q: '', chain: '', role: '', state: '', page: 1, size: 20, all: [] };
+  var opt = function (o, all) { return '<option value="">' + all + '</option>' + Object.keys(o).map(function (k) { return '<option value="' + k + '">' + (Array.isArray(o[k]) ? o[k][1] : o[k]) + '</option>'; }).join(''); };
+  main(stTabs('trainees') + '<div class="page-head"><h2>Theo dõi đào tạo học viên</h2><div class="btns"><button class="btn" id="bx">Xuất CSV</button><button class="btn primary" id="bi">Nhập từ Excel</button></div></div>' +
+    '<div class="stats" id="ss"></div><div class="card"><div class="filters"><div><label>Tìm kiếm</label><input id="fq" placeholder="Mã HS, họ tên, nơi HV"></div>' +
+    '<div><label>Chuỗi</label><select id="fc">' + opt(TR_CHAIN, 'Tất cả') + '</select></div><div><label>Chức danh</label><select id="fr">' + opt(TR_ROLE, 'Tất cả') + '</select></div>' +
+    '<div><label>Tình trạng</label><select id="fs">' + opt(TR_ST, 'Tất cả') + '</select></div></div><div id="tb"></div><div id="pg"></div></div>');
+  function filtered() {
+    var q = Users_slug(st.q);
+    return st.all.filter(function (x) {
+      return (!st.chain || x.Chain === st.chain) && (!st.role || x.Role === st.role) && (!st.state || x.Overall === st.state) &&
+        (!q || Users_slug(x.Code + ' ' + x.FullName + ' ' + x.Place).indexOf(q) >= 0);
+    });
+  }
+  function Users_slug(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim(); }
+  function draw() {
+    var c = { Overdue: 0, Soon: 0, Done: 0 };
+    st.all.forEach(function (x) { if (c[x.Overall] !== undefined) c[x.Overall]++; });
+    $('#ss').innerHTML = [['Tổng học viên', st.all.length, ''], ['Có mốc quá hạn', c.Overdue, 's-err'], ['Sắp đến hạn (≤ 3 ngày)', c.Soon, 's-warn'], ['Hoàn thành', c.Done, 's-ok']]
+      .map(function (s) { return '<div class="stat ' + s[2] + '"><b>' + s[1] + '</b><span>' + s[0] + '</span></div>'; }).join('');
+    var rows = filtered(), page = rows.slice((st.page - 1) * st.size, st.page * st.size);
+    $('#tb').innerHTML = table([['Mã HS', function (x) { return esc(x.Code); }], ['Họ và tên', function (x) { return '<b>' + esc(x.FullName) + '</b>'; }], ['Chuỗi', function (x) { return TR_CHAIN[x.Chain]; }],
+      ['Chức danh', function (x) { return TR_ROLE[x.Role]; }], ['Nơi HV', function (x) { return esc(x.Place) || '—'; }], ['Bắt đầu', function (x) { return fmtD(x.StartDate); }], ['Hết hạn ĐT', function (x) { return fmtD(x.EndDate); }],
+      ['Mốc tiếp theo', function (x) { return x.Next ? esc(x.Next.Label) + '<br><small style="color:var(--mute)">' + fmtD(x.Next.Date) + ' · ' + daysText(x.Next.Days) + '</small>' : '—'; }],
+      ['Tiến độ', function (x) { return x.DoneCount + '/' + x.Total + ' ' + trBadge(x.Overall); }],
+      ['', function (x) { return '<button class="btn sm" data-act="view" data-id="' + x.TraineeID + '">Chi tiết</button> <button class="btn sm danger" data-act="del" data-id="' + x.TraineeID + '">Xóa</button>'; }, 'act']],
+      page, 'Chưa có học viên. Bấm "Nhập từ Excel" để thêm.');
+    pager($('#pg'), rows.length, st.page, st.size, function (p) { st.page = p; draw(); });
+  }
+  var find = function (id) { return st.all.filter(function (x) { return x.TraineeID === id; })[0]; };
+  function load(cb) { call('trainees.list').then(function (r) { st.all = r; draw(); if (cb) cb(); }).catch(function () { }); }
+  function reopen(id) { load(function () { var x = find(id); if (x) traineeDetail(x, reopen); }); }
+  $('#fq').oninput = function () { st.q = this.value; st.page = 1; draw(); };
+  $('#fc').onchange = function () { st.chain = this.value; st.page = 1; draw(); };
+  $('#fr').onchange = function () { st.role = this.value; st.page = 1; draw(); };
+  $('#fs').onchange = function () { st.state = this.value; st.page = 1; draw(); };
+  $('#bi').onclick = function () { traineeImport(load); };
+  $('#bx').onclick = function () {
+    var cols = [['GD1_SCH', 'Lên lịch ĐG thực hành (GĐ1)'], ['GD1_EVAL', 'Ngày ĐG thực hành (GĐ1)'], ['TOPIC', 'Hạn giao đề tài'], ['GD2_SCH', 'Lên lịch ĐG thực hành (GĐ2)'], ['GD2_EVAL', 'Ngày ĐG thực hành (GĐ2)']];
+    downloadCSV('theo-doi-dao-tao.csv', ['Mã HS', 'Họ và tên', 'Chuỗi', 'Chức danh', 'Nơi HV', 'Ngày bắt đầu', 'Hết hạn đào tạo', 'Tình trạng'].concat(cols.map(function (c) { return c[1]; })).concat(['Điểm ĐG thực hành (GĐ1)', 'Điểm ĐG thực hành (GĐ2)']),
+      filtered().map(function (x) {
+        return [x.Code, x.FullName, TR_CHAIN[x.Chain], TR_ROLE[x.Role], x.Place, fmtD(x.StartDate), fmtD(x.EndDate), TR_ST[x.Overall][1]].concat(cols.map(function (c) {
+          var ms = x.Milestones.filter(function (k) { return k.Code === c[0]; })[0];
+          return ms ? fmtD(ms.Date) + (ms.Done ? ' (đã xong)' : '') : '';
+        })).concat(['GD1_EVAL', 'GD2_EVAL'].map(function (c) {
+          var ms = x.Milestones.filter(function (k) { return k.Code === c; })[0];
+          return ms && ms.Score != null ? ms.Score : '';
+        }));
+      }));
+  };
+  bind($('#tb'), {
+    view: function (id) { traineeDetail(find(id), reopen); },
+    del: function (id) {
+      var x = find(id);
+      confirmBox('Xóa học viên <b>' + esc(x.FullName) + '</b> (' + esc(x.Code) + ') và toàn bộ tiến độ đã ghi nhận?', 'Xóa', true).then(function (ok) {
+        if (ok) call('trainees.delete', { TraineeID: id }, 'Đã xóa học viên.').then(function () { load(); }).catch(function () { });
+      });
+    }
+  });
+  load();
+};
+
+function traineeDetail(tr, reopen) {
+  var today = toLocalInput(new Date()).slice(0, 10);
+  var m = modal('Tiến độ đào tạo: ' + esc(tr.FullName),
+    '<dl class="kv"><dt>Mã HS</dt><dd>' + esc(tr.Code) + '</dd><dt>Chuỗi / Chức danh</dt><dd>' + TR_CHAIN[tr.Chain] + ' · ' + TR_ROLE[tr.Role] + ' (' + esc(tr.Title) + ')</dd><dt>Nơi HV</dt><dd>' + (esc(tr.Place) || '—') + '</dd>' +
+    '<dt>Bắt đầu đào tạo</dt><dd>' + fmtD(tr.StartDate) + '</dd><dt>Hết hạn đào tạo</dt><dd>' + fmtD(tr.EndDate) + '</dd><dt>Tình trạng</dt><dd>' + trBadge(tr.Overall) + ' (' + tr.DoneCount + '/' + tr.Total + ' mốc)</dd></dl>' +
+    table([['Mốc', function (x) { return '<b>' + esc(x.Label) + '</b>'; }], ['Hạn', function (x) { return fmtD(x.Date) + '<br><small style="color:var(--mute)">' + (x.Done ? '' : daysText(x.Days)) + '</small>'; }],
+      ['Trạng thái', function (x) { return trBadge(x.State); }],
+      ['Ghi nhận', function (x) {
+        var isEval = /_EVAL$/.test(x.Code);
+        if (x.Done) return 'Xong ngày ' + fmtD(x.DoneDate) + (isEval && x.Score != null ? ' · Điểm: <b>' + esc(x.Score) + '</b>/10' : '') + ' <button class="btn sm" data-act="undo" data-id="' + x.Code + '">Bỏ đánh dấu</button>';
+        return (isEval ? '<input id="s_' + x.Code + '" inputmode="decimal" placeholder="Điểm (thang 10)" style="width:130px;margin-bottom:4px"><br>' : '') +
+          '<input type="date" id="d_' + x.Code + '" value="' + today + '" style="width:150px"> <button class="btn sm primary" data-act="done" data-id="' + x.Code + '">Hoàn thành</button>';
+      }, 'act']], tr.Milestones), { wide: true });
+  bind(m.el, {
+    done: function (code) {
+      var s = m.$('#s_' + code);
+      if (s && !s.value.trim()) return toast('Hãy nhập điểm đánh giá.', 'err');
+      call('trainees.mark', { TraineeID: tr.TraineeID, code: code, done: true, doneDate: m.$('#d_' + code).value, score: s ? s.value : '' }, 'Đã ghi nhận.').then(function () { m.close(); reopen(tr.TraineeID); }).catch(function () { });
+    },
+    undo: function (code) {
+      call('trainees.mark', { TraineeID: tr.TraineeID, code: code, done: false }, 'Đã bỏ đánh dấu.').then(function () { m.close(); reopen(tr.TraineeID); }).catch(function () { });
+    }
+  });
 }
 
 boot();
