@@ -440,7 +440,8 @@ function mkChart(id, cfg) {
 
 /* ---------- Hằng số & hàm xử lý đào tạo học viên ---------- */
 var TR_PASS = 6;
-var TR_CHAIN = { CF: 'Co.op Food', BH: 'Bách Hóa' }, TR_ROLE = { NVBH: 'Nhân viên bán hàng', CHT: 'Cửa hàng trưởng' };
+var TR_CHAIN = { CF: 'Co.op Food', BH: 'Bách Hóa' }, TR_ROLE = { NVBH: 'Nhân viên / NV bán hàng', CHT: 'Cửa hàng trưởng' };
+function trRole(chain, role) { return role === 'CHT' ? 'Cửa hàng trưởng' : (chain === 'CF' ? 'Nhân viên bán hàng' : 'Nhân viên'); }
 var TR_ST = { Done: ['Submitted', 'Hoàn thành'], Overdue: ['Overdue', 'Quá hạn'], Soon: ['InProgress', 'Sắp đến hạn'], Pending: ['Assigned', 'Chưa đến hạn'], NotStarted: ['Cancelled', 'Chưa bắt đầu'], InProgress: ['Assigned', 'Đang đào tạo'], Stopped: ['Locked', 'Ngừng theo dõi'] };
 function trBadge(s) { var x = TR_ST[s] || ['Cancelled', s]; return '<span class="badge b-' + x[0] + '">' + x[1] + '</span>'; }
 function fmtD(s) { return s ? String(s).slice(0, 10).split('-').reverse().join('/') : '—'; }
@@ -1166,24 +1167,29 @@ function parseTraineeBook(wb) {
     if (hi < 0) return;
     var col = {};
     rows[hi].forEach(function (c, j) {
-      var h = normH(c), k = h === 'ma hs' ? 'code' : h === 'ho' ? 'last' : h === 'ten' ? 'first' : h === 'chuc danh' ? 'title' : h === 'noi hv' ? 'place' : h.indexOf('ngay hv') === 0 ? 'start' : '';
+      var h = normH(c), k = h === 'ma hs' ? 'code' : h === 'ho' ? 'last' : h === 'ten' ? 'first'
+        : (h === 'cdhv' || h === 'chuc danh') ? 'title'
+        : (h === 'dv thuc tap' || h === 'noi hv') ? 'place'
+        : h === 'ngay nhan viec' ? 'start' : '';
       if (k && col[k] === undefined) col[k] = j;
     });
-    var need = { code: 'Mã HS', last: 'Họ', first: 'Tên', title: 'Chức danh', start: 'Ngày HV (CD)' };
+    var need = { code: 'Mã HS', last: 'Họ', first: 'Tên', title: 'CDHV', start: 'NGÀY NHẬN VIỆC' };
     var miss = Object.keys(need).filter(function (k) { return col[k] === undefined; }).map(function (k) { return need[k]; });
     if (miss.length) { out.push({ sheet: name, row: hi + 1, code: '', err: 'Thiếu cột: ' + miss.join(', ') }); return; }
     rows.slice(hi + 1).forEach(function (x, n) {
       var g = function (k) { return col[k] === undefined ? '' : x[col[k]]; };
       var code = cleanS(g('code')), tRaw = g('title');
-      if (!code || typeof tRaw === 'number') return;
+      // bỏ dòng trống và dòng tiêu đề lặp lại (khu vực TỈNH)
+      if (!code || normH(code) === 'ma hs' || typeof tRaw === 'number') return;
       var title = cleanS(tRaw);
       var it = { sheet: name, row: hi + n + 2, code: code, last: cleanS(g('last')), first: cleanS(g('first')), title: title, place: cleanS(g('place')),
                  startDate: cellYMD(g('start')), err: '' };
-      it.role = /CHT/i.test(title) ? 'CHT' : (/NVBH/i.test(title) ? 'NVBH' : '');
+      // BHOA-CHT -> CHT; BHOA-NV, NVBH -> NVBH
+      it.role = /CHT/i.test(title) ? 'CHT' : (/(^|-)\s*NV(BH)?$/i.test(title) ? 'NVBH' : '');
       it.auto = /^CF/i.test(title) ? 'CF' : 'BH';
       if (!it.last && !it.first) it.err = 'Thiếu họ tên';
-      else if (!it.role) it.err = 'Chức danh "' + title + '" chưa hỗ trợ (chỉ NVBH, CHT)';
-      else if (!it.startDate) it.err = 'Ngày HV không hợp lệ';
+      else if (!it.role) it.err = 'CDHV "' + title + '" chưa hỗ trợ (chỉ NV/NVBH, CHT)';
+      else if (!it.startDate) it.err = 'Ngày nhận việc không hợp lệ';
       out.push(it);
     });
   });
@@ -1219,12 +1225,12 @@ function trReport(rows) {
   };
   var group = function (name, label, key) { add(name, [[label].concat(TR_HEAD)].concat(trGroup(rows, key).map(trVals))); };
   group('Tong hop', 'Phạm vi', function () { return 'Toàn bộ danh sách đang lọc'; });
-  group('Chuoi - Chuc danh', 'Nhóm', function (x) { return TR_CHAIN[x.Chain] + ' - ' + TR_ROLE[x.Role]; });
+  group('Chuoi - Chuc danh', 'Nhóm', function (x) { return TR_CHAIN[x.Chain] + ' - ' + trRole(x.Chain, x.Role); });
   group('Noi HV', 'Nơi HV', function (x) { return x.Place; });
   if (ME.Role === 'admin') group('Giao vien', 'Giáo viên', function (x) { return x.OwnerName; });
   add('Chi tiet', [['Mã HS', 'Họ và tên', 'Chuỗi', 'Chức danh', 'Nơi HV', 'Giáo viên', 'Bắt đầu', 'Hết hạn ĐT', 'Tiến độ', 'Tình trạng', 'Điểm GĐ1', 'Điểm GĐ2', 'Điểm bài thu hoạch', 'Ngày ngừng', 'Lý do ngừng']].concat(rows.map(function (x) {
     var st = trEvalState(x);
-    return [x.Code, x.FullName, TR_CHAIN[x.Chain], TR_ROLE[x.Role], x.Place, x.OwnerName, fmtD(x.StartDate), fmtD(x.EndDate), x.DoneCount + '/' + x.Total, TR_ST[st.overall][1], st.gd1 != null ? st.gd1 : '', st.gd2 != null ? st.gd2 : '', st.essay != null ? st.essay : '', x.StoppedDate ? fmtD(x.StoppedDate) : '', x.StopReason];
+    return [x.Code, x.FullName, TR_CHAIN[x.Chain], trRole(x.Chain, x.Role), x.Place, x.OwnerName, fmtD(x.StartDate), fmtD(x.EndDate), x.DoneCount + '/' + x.Total, TR_ST[st.overall][1], st.gd1 != null ? st.gd1 : '', st.gd2 != null ? st.gd2 : '', st.essay != null ? st.essay : '', x.StoppedDate ? fmtD(x.StoppedDate) : '', x.StopReason];
   })));
   var todo = [];
   rows.filter(trActive).forEach(function (x) {
@@ -1268,7 +1274,7 @@ function traineeForm(all, done) {
 function traineeImport(done) {
   var items = [], names = [], skip = {};
   var m = modal('Nhập học viên từ Excel',
-    '<p style="color:var(--mute)">Đọc các cột <b>Mã HS, Họ, Tên, Chức danh, Nơi HV, Ngày HV (CD)</b>. Ngày HV (CD) là ngày bắt đầu đào tạo. Học viên trùng Mã HS sẽ được cập nhật, tiến độ cũ được giữ.</p>' +
+    '<p style="color:var(--mute)">Đọc các cột <b>Mã HS, Họ, Tên, CDHV, ĐV THỰC TẬP, NGÀY NHẬN VIỆC</b>. NGÀY NHẬN VIỆC là ngày bắt đầu đào tạo. Học viên trùng Mã HS sẽ được cập nhật, tiến độ cũ được giữ.</p>' +
     '<div class="filters"><div><label>Tệp Excel (.xlsx)</label><input type="file" id="xf" accept=".xlsx,.xls"></div><div><label>Chuỗi</label><select id="xc"><option value="">Tự nhận theo Chức danh (CF- = Co.op Food, còn lại = Bách Hóa)</option><option value="CF">Tất cả là Co.op Food</option><option value="BH">Tất cả là Bách Hóa</option></select></div></div>' +
     '<div id="xs"></div><div id="xp"></div><div class="mf"><button class="btn" id="xcn">Hủy</button><button class="btn primary" id="xok" disabled>Nhập</button></div>', { wide: true, sticky: true });
   m.$('#xcn').onclick = m.close;
@@ -1282,7 +1288,7 @@ function traineeImport(done) {
     m.$('#xs').querySelectorAll('input[data-i]').forEach(function (c) { c.onchange = function () { skip[names[+c.dataset.i]] = !c.checked; render(); }; });
     m.$('#xp').innerHTML = '<div class="note" style="background:var(--ok-bg);color:var(--ok)">Hợp lệ: <b>' + ok.length + '</b> · Lỗi (sẽ bỏ qua): <b>' + (use.length - ok.length) + '</b></div>' +
       table([['Sheet', function (x) { return esc(x.sheet); }], ['Dòng', function (x) { return x.row; }], ['Mã HS', function (x) { return esc(x.code); }], ['Họ và tên', function (x) { return esc((x.last || '') + ' ' + (x.first || '')); }],
-        ['Chuỗi', function (x) { return x.err ? '' : TR_CHAIN[x.chain]; }], ['Chức danh', function (x) { return esc(x.title || '') + (x.role ? ' <small style="color:var(--mute)">(' + TR_ROLE[x.role] + ')</small>' : ''); }],
+        ['Chuỗi', function (x) { return x.err ? '' : TR_CHAIN[x.chain]; }], ['Chức danh', function (x) { return esc(x.title || '') + (x.role ? ' <small style="color:var(--mute)">(' + trRole(x.chain, x.role) + ')</small>' : ''); }],
         ['Nơi HV', function (x) { return esc(x.place || ''); }], ['Bắt đầu', function (x) { return fmtD(x.startDate); }], ['Lỗi', function (x) { return x.err ? '<span class="late">' + esc(x.err) + '</span>' : ''; }]],
         use.slice(0, 300), 'Không có dòng nào.').replace('class="tablewrap"', 'class="tablewrap" style="max-height:320px"');
     m.$('#xok').disabled = !ok.length;
@@ -1349,7 +1355,7 @@ TV.trainees = function () {
       ['Mã HS', function (x) { return esc(x.Code); }],
       ['Họ và tên', function (x) { return '<b>' + esc(x.FullName) + '</b>'; }],
       ['Chuỗi', function (x) { return TR_CHAIN[x.Chain]; }],
-      ['Chức danh', function (x) { return TR_ROLE[x.Role]; }],
+      ['Chức danh', function (x) { return trRole(x.Chain, x.Role); }],
       ['Nơi HV', function (x) { return esc(x.Place) || '—'; }],
       ['Bắt đầu', function (x) { return fmtD(x.StartDate); }],
       ['Hết hạn ĐT', function (x) { return fmtD(x.EndDate); }],
@@ -1443,7 +1449,7 @@ TV.trainees = function () {
       ['Mã HS', 'Họ và tên', 'Chuỗi', 'Chức danh', 'Nơi HV', 'Ngày bắt đầu', 'Hết hạn đào tạo', 'Tình trạng'].concat(cols.map(function (c) { return c[1]; })).concat(['Điểm ĐG thực hành (GĐ1)', 'Điểm ĐG thực hành (GĐ2)', 'Điểm bài thu hoạch']),
       filtered().map(function (x) {
         var stRow = trEvalState(x);
-        return [x.Code, x.FullName, TR_CHAIN[x.Chain], TR_ROLE[x.Role], x.Place, fmtD(x.StartDate), fmtD(x.EndDate), TR_ST[stRow.overall][1]].concat(cols.map(function (c) {
+        return [x.Code, x.FullName, TR_CHAIN[x.Chain], trRole(x.Chain, x.Role), x.Place, fmtD(x.StartDate), fmtD(x.EndDate), TR_ST[stRow.overall][1]].concat(cols.map(function (c) {
           var ms = x.Milestones.filter(function (k) { return k.Code === c[0]; })[0];
           return ms ? fmtD(ms.Date) + (ms.Done ? ' (đã xong)' : '') : '';
         })).concat([stRow.gd1 != null ? stRow.gd1 : '', stRow.gd2 != null ? stRow.gd2 : '', stRow.essay != null ? stRow.essay : '']);
@@ -1475,7 +1481,7 @@ TV.trainees = function () {
 function traineeDetail(tr, reopen) {
   var today = toLocalInput(new Date()).slice(0, 10);
   var m = modal('Tiến độ đào tạo: ' + esc(tr.FullName),
-    '<dl class="kv"><dt>Mã HS</dt><dd>' + esc(tr.Code) + '</dd><dt>Chuỗi / Chức danh</dt><dd>' + TR_CHAIN[tr.Chain] + ' · ' + TR_ROLE[tr.Role] + ' (' + esc(tr.Title) + ')</dd><dt>Nơi HV</dt><dd>' + (esc(tr.Place) || '—') + '</dd>' +
+    '<dl class="kv"><dt>Mã HS</dt><dd>' + esc(tr.Code) + '</dd><dt>Chuỗi / Chức danh</dt><dd>' + TR_CHAIN[tr.Chain] + ' · ' + trRole(tr.Chain, tr.Role) + ' (' + esc(tr.Title) + ')</dd><dt>Nơi HV</dt><dd>' + (esc(tr.Place) || '—') + '</dd>' +
     '<dt>Bắt đầu đào tạo</dt><dd>' + fmtD(tr.StartDate) + '</dd><dt>Hết hạn đào tạo</dt><dd>' + fmtD(tr.EndDate) + '</dd><dt>Tình trạng</dt><dd>' + renderCompleteCondition(tr) + ' (' + tr.DoneCount + '/' + tr.Total + ' mốc)</dd>' + (tr.StoppedDate ? '<dt>Ngừng từ ngày</dt><dd>' + fmtD(tr.StoppedDate) + ' · ' + esc(tr.StopReason) + '</dd>' : '') + '</dl>' +
     table([['Mốc', function (x) { return '<b>' + esc(x.Label) + '</b>'; }], ['Hạn', function (x) { return fmtD(x.Date) + '<br><small style="color:var(--mute)">' + (x.Done || x.Info || tr.StoppedDate ? '' : daysText(x.Days)) + '</small>'; }],
       ['Trạng thái', function (x) { return x.Info || (tr.StoppedDate && !x.Done) ? '—' : trBadge(x.State); }],
