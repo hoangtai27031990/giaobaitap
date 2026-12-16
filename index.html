@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=tFGBCa8H3DCOy84Q8RgPrt7TLuOTcLHaTwZdkWArvaWIDsvrsWhudmGL_1DA3F1t9h4ZbyDC_0umBKOjL57uVMmyZvub4bGOKiG94zbM6EKaIIF85V_lr7eaaEsEx4i_oO18Lz-TZmU3lV2BcI5QuRijWkdk1Z-SxpeGeCOQsMSMS8ZLbCPI1TjzsuFKzKq_mGnBCWigmHIYyxkJ-a7CoIlRQXb1O1y38pTsLJVMffPF1nZ-zIutzmGbIgaCZ4UZnDRIyIvr3XZCeEXzPa7jfg3SLEj7f6YKvx8Qss58rAX1bQ5douC4zi6f-V7q-sJ9" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pCalpqTm1ZbVl3TWpaaVpqQTBZelU0TURBd05qWXlZbUUxTjJSa01qTmpOakE0WlRFNFpqWTFZV013TTJSaVpqY1NDeElIRUt2LXJPcjBIeGdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><base target="_top">
+<base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hệ thống giao bài tập</title>
@@ -102,8 +102,10 @@ td.act{white-space:nowrap}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .b-Assigned{background:var(--info-bg);color:#1d3fa8}.b-InProgress{background:var(--warn-bg);color:var(--warn)}
 .b-Submitted{background:var(--ok-bg);color:var(--ok)}.b-Overdue{background:var(--err-bg);color:var(--err)}.b-Cancelled,.b-Locked{background:var(--grey-bg);color:#475467}.b-Active{background:var(--ok-bg);color:var(--ok)}
-tr.tr-row{cursor:pointer}tr.tr-done td{opacity:.45;background:#f3f4f6}tr.tr-done:hover td{opacity:.75}
+tr.tr-row{cursor:pointer}tr.tr-done td{opacity:.5;background:#f3f4f6}tr.tr-done:hover td{opacity:.8}
 .late{color:var(--err);font-size:12px;margin-left:4px}
+.sc-pass{color:var(--ok);font-weight:700}.sc-fail{color:var(--err);font-weight:700}.sc-mute{color:var(--mute)}
+.sc-sub{display:block;font-size:11.5px;color:var(--mute);line-height:1.35}
 /* modal / toast / loading */
 .overlay{position:fixed;inset:0;background:rgba(16,24,40,.5);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:50;overflow:auto}
 .modal{background:#fff;border-radius:10px;width:100%;max-width:520px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
@@ -173,7 +175,6 @@ function api(action, payload, silent) {
   return new Promise(function (resolve, reject) {
     if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API_URL)) return reject(new Error('Chưa cấu hình API_URL trong index.html.'));
     if (!silent) loading(true);
-    // text/plain => "simple request", trình duyệt không gửi preflight nên không bị chặn CORS
     fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, token: TOKEN, payload: payload || {} }) })
       .then(function (res) { return res.json(); })
       .then(function (r) {
@@ -186,7 +187,6 @@ function api(action, payload, silent) {
       .catch(function () { if (!silent) loading(false); reject(new Error('Không kết nối được máy chủ. Hãy kiểm tra mạng, URL Web App và quyền truy cập "Bất kỳ ai".')); });
   });
 }
-/** Gọi API, tự hiện thông báo lỗi/thành công. Luôn trả Promise (reject khi lỗi). */
 function call(action, payload, okMsg) {
   return api(action, payload).then(function (d) { if (okMsg) toast(okMsg, 'ok'); return d; })
     .catch(function (e) { toast(e.message, 'err'); throw e; });
@@ -265,7 +265,6 @@ var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.she
 function exportXlsx(params) {
   call('report.export', params).then(function (r) { downloadB64(r.filename, r.base64, XLSX_MIME); toast('Đã xuất tệp Excel.', 'ok'); }).catch(function () { });
 }
-
 function scoreText(g) { return g && g.Score != null ? '<b>' + esc(g.Score) + '</b>/' + esc(g.MaxScore) : '<span style="color:var(--mute)">—</span>'; }
 
 /* ---------- Xuất bài làm (1 hoặc nhiều học viên) ---------- */
@@ -276,7 +275,6 @@ function crc32(u8) {
   var crc = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) crc = CRC_T[(crc ^ u8[i]) & 255] ^ (crc >>> 8);
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
-/** Tạo ZIP (không nén, tên tệp UTF-8) – không cần thư viện ngoài. files: [{name, data:Uint8Array}] */
 function makeZip(files) {
   var enc = new TextEncoder(), parts = [], central = [], offset = 0, now = new Date();
   var dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
@@ -301,7 +299,6 @@ function makeZip(files) {
   return new Blob(parts.concat(central, [e.buffer]), { type: 'application/zip' });
 }
 function safeName(s, n) { return String(s || '').replace(/[\\\/:*?"<>|\r\n]/g, '_').trim().slice(0, n || 60) || 'khong-ten'; }
-/** Tệp Word (.doc) chứa nội dung bài làm của 1 học viên. */
 function submissionDoc(it) {
   var br = function (t) { return esc(t).replace(/\r?\n/g, '<br>'); };
   var row = function (k, v) { return '<tr><td style="width:150pt;border:1px solid #999;padding:4pt;background:#eef2ff"><b>' + k + '</b></td><td style="border:1px solid #999;padding:4pt">' + v + '</td></tr>'; };
@@ -316,7 +313,6 @@ function submissionDoc(it) {
     (it.FileName ? '<p><b>Tệp đính kèm:</b> ' + esc(it.FileName) + ' (xem tệp cùng thư mục)</p>' : '') + '</body></html>';
   return new TextEncoder().encode(h);
 }
-/** Xuất bài làm theo danh sách DetailID: 1 học viên chỉ có văn bản -> 1 tệp .doc; còn lại -> ZIP theo từng học viên. */
 function exportSubmissions(ids) {
   if (!ids.length) return toast('Hãy chọn ít nhất một bài làm.', 'err');
   if (ids.length > 100) return toast('Mỗi lần xuất tối đa 100 bài làm.', 'err');
@@ -443,6 +439,7 @@ function mkChart(id, cfg) {
 }
 
 /* ---------- Hằng số & hàm xử lý đào tạo học viên ---------- */
+var TR_PASS = 6; // Điểm đạt tối thiểu: từ 6 điểm trở lên
 var TR_CHAIN = { CF: 'Co.op Food', BH: 'Bách Hóa' }, TR_ROLE = { NVBH: 'Nhân viên bán hàng', CHT: 'Cửa hàng trưởng' };
 var TR_ST = { Done: ['Submitted', 'Hoàn thành'], Overdue: ['Overdue', 'Quá hạn'], Soon: ['InProgress', 'Sắp đến hạn'], Pending: ['Assigned', 'Chưa đến hạn'], NotStarted: ['Cancelled', 'Chưa bắt đầu'], InProgress: ['Assigned', 'Đang đào tạo'], Stopped: ['Locked', 'Ngừng theo dõi'] };
 function trBadge(s) { var x = TR_ST[s] || ['Cancelled', s]; return '<span class="badge b-' + x[0] + '">' + x[1] + '</span>'; }
@@ -457,17 +454,97 @@ function wireTabs() {
 function normH(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim(); }
 function cleanS(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 function trActive(x) { return x.Overall !== 'Stopped'; }
+
+/** Lấy điểm của học viên theo mã mốc (GD1_EVAL, GD2_EVAL, SUBMIT). */
+function trScoreVal(x, code) {
+  if (x && x.Scores && x.Scores[code] !== undefined && x.Scores[code] !== null && x.Scores[code] !== '') {
+    var n = Number(String(x.Scores[code]).replace(',', '.'));
+    return isNaN(n) ? null : n;
+  }
+  var ms = (x && x.Milestones || []).filter(function (k) { return k.Code === code; })[0];
+  if (!ms || ms.Score == null || ms.Score === '') return null;
+  var n2 = Number(String(ms.Score).replace(',', '.'));
+  return isNaN(n2) ? null : n2;
+}
+
+/** Tính trạng thái hoàn thành thực tế phía client (đảm bảo NV có GD1_EVAL >= 6; CHT có GD1_EVAL >= 6, GD2_EVAL >= 6 và SUBMIT >= 6). */
+function trEvalState(x) {
+  var nonInfo = (x.Milestones || []).filter(function (m) { return !m.Info; });
+  var doneCnt = nonInfo.filter(function (m) { return m.Done; }).length;
+  var totalCnt = nonInfo.length || x.Total || 0;
+  var allDone = totalCnt > 0 && doneCnt === totalCnt;
+
+  var reqCodes = x.Role === 'CHT' ? ['GD1_EVAL', 'GD2_EVAL', 'SUBMIT'] : ['GD1_EVAL'];
+  var lblMap = { GD1_EVAL: 'ĐG GĐ 1', GD2_EVAL: 'ĐG GĐ 2', SUBMIT: 'Bài thu hoạch' };
+  var missing = [], below = [];
+
+  reqCodes.forEach(function (c) {
+    var sc = trScoreVal(x, c);
+    if (sc === null) missing.push(lblMap[c]);
+    else if (sc < TR_PASS) below.push(lblMap[c] + ' (' + sc + ')');
+  });
+
+  var scoresOk = (missing.length === 0 && below.length === 0);
+  var qualified = allDone && scoresOk;
+  var stopped = x.Overall === 'Stopped' || !!x.StoppedDate;
+  var overall = stopped ? 'Stopped' : (qualified ? 'Done' : (x.Overall === 'Done' ? 'InProgress' : x.Overall));
+
+  return {
+    overall: overall,
+    qualified: qualified,
+    scoresOk: scoresOk,
+    missing: missing,
+    below: below,
+    gd1: trScoreVal(x, 'GD1_EVAL'),
+    gd2: x.Role === 'CHT' ? trScoreVal(x, 'GD2_EVAL') : null,
+    essay: x.Role === 'CHT' ? trScoreVal(x, 'SUBMIT') : null
+  };
+}
+
+function fmtScoreChip(sc, label) {
+  if (sc == null) return '<span class="sc-mute">' + (label ? esc(label) + ': ' : '') + '—</span>';
+  var pass = sc >= TR_PASS;
+  return '<span class="' + (pass ? 'sc-pass' : 'sc-fail') + '">' + (label ? esc(label) + ': ' : '') + esc(sc) + '/10</span>' +
+    '<span class="sc-sub">' + (pass ? 'Đạt (≥ 6)' : 'Chưa đạt (< 6)') + '</span>';
+}
+
+function renderEvalCell(x) {
+  var st = trEvalState(x);
+  if (x.Role === 'CHT') {
+    return '<div>' + fmtScoreChip(st.gd1, 'GĐ 1') + '</div><div style="margin-top:4px">' + fmtScoreChip(st.gd2, 'GĐ 2') + '</div>';
+  }
+  return fmtScoreChip(st.gd1, 'Đánh giá');
+}
+
+function renderEssayCell(x) {
+  var st = trEvalState(x);
+  if (x.Role !== 'CHT') {
+    return '<span class="sc-mute">Không áp dụng</span>';
+  }
+  return fmtScoreChip(st.essay, 'Thu hoạch');
+}
+
+function renderCompleteCondition(x) {
+  var st = trEvalState(x);
+  if (x.Overall === 'Stopped') return trBadge('Stopped');
+  if (st.qualified) return trBadge('Done');
+  var reasons = [];
+  if (st.missing.length) reasons.push('Thiếu điểm: ' + st.missing.join(', '));
+  if (st.below.length) reasons.push('Dưới 6đ: ' + st.below.join(', '));
+  return trBadge(st.overall) + (reasons.length ? '<span class="sc-sub" style="color:var(--err)">' + esc(reasons.join(' · ')) + '</span>' : '');
+}
+
 var TR_HEAD = ['Tổng HV', 'Hoàn thành', 'Quá hạn', 'Sắp đến hạn', 'Đang đào tạo / chưa bắt đầu', 'Tỷ lệ hoàn thành (%)', 'Điểm TB'];
 function trVals(o) { return [o.name, o.total, o.done, o.over, o.soon, o.other, o.pct, o.avg]; }
 
-/** Gộp số liệu đào tạo theo một tiêu chí (chuỗi, chức danh, nơi HV, giáo viên). */
 function trGroup(rows, key) {
   var g = {};
   rows.filter(trActive).forEach(function (x) {
     var k = key(x) || '(Chưa ghi)';
+    var st = trEvalState(x);
     var o = g[k] = g[k] || { name: k, total: 0, done: 0, over: 0, soon: 0, other: 0, sum: 0, n: 0 };
     o.total++;
-    if (x.Overall === 'Done') o.done++; else if (x.Overall === 'Overdue') o.over++; else if (x.Overall === 'Soon') o.soon++; else o.other++;
+    if (st.overall === 'Done') o.done++; else if (st.overall === 'Overdue') o.over++; else if (st.overall === 'Soon') o.soon++; else o.other++;
     x.Milestones.forEach(function (m) { if (m.Score != null) { o.sum += +m.Score; o.n++; } });
   });
   return Object.keys(g).map(function (k) {
@@ -475,7 +552,6 @@ function trGroup(rows, key) {
   }).sort(function (a, b) { return b.total - a.total; });
 }
 
-/** Khối Dashboard đào tạo HV dùng trong tab Tổng quan (Giáo viên & Admin). */
 function renderTraineeOverview(rows, opts) {
   opts = opts || {};
   var p = opts.prefix || 'tr_';
@@ -485,9 +561,10 @@ function renderTraineeOverview(rows, opts) {
 
   var c = { Overdue: 0, Soon: 0, Done: 0, Other: 0 };
   activeRows.forEach(function (x) {
-    if (x.Overall === 'Overdue') c.Overdue++;
-    else if (x.Overall === 'Soon') c.Soon++;
-    else if (x.Overall === 'Done') c.Done++;
+    var ov = trEvalState(x).overall;
+    if (ov === 'Overdue') c.Overdue++;
+    else if (ov === 'Soon') c.Soon++;
+    else if (ov === 'Done') c.Done++;
     else c.Other++;
   });
   var pct = activeRows.length ? Math.round(c.Done * 100 / activeRows.length) : 0;
@@ -1073,7 +1150,6 @@ function mkYMD(y, m, d) {
   var t = new Date(Date.UTC(y, m - 1, d));
   return (t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d) ? y + '-' + pad(m) + '-' + pad(d) : '';
 }
-/** Ô ngày: số serial Excel hoặc chữ dd/mm/yyyy | yyyy-mm-dd -> 'yyyy-mm-dd' ('' nếu sai). */
 function cellYMD(v) {
   if (v === null || v === undefined || v === '') return '';
   if (typeof v === 'number') { var o = XLSX.SSF.parse_date_code(v); return o ? mkYMD(o.y, o.m, o.d) : ''; }
@@ -1082,7 +1158,6 @@ function cellYMD(v) {
   m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
   return m ? mkYMD(+m[1], +m[2], +m[3]) : '';
 }
-/** Mỗi sheet: tự tìm dòng tiêu đề có "Mã HS", ánh xạ cột theo tên (không phụ thuộc vị trí cột). */
 function parseTraineeBook(wb) {
   var out = [];
   wb.SheetNames.forEach(function (name) {
@@ -1117,12 +1192,10 @@ function parseTraineeBook(wb) {
   return out;
 }
 
-/** Tên đăng nhập tạo từ Mã HS (dùng để liên kết hai danh sách). */
 function trUsername(code) {
   var u = normH(code).replace(/[^a-z0-9._-]/g, '');
   return (u.length < 3 ? 'hs' + u : u).slice(0, 30);
 }
-/** Ghép theo Mã HS = tên đăng nhập; nếu không có thì theo họ tên, chỉ khi họ tên là duy nhất ở cả hai bên. */
 function trMatch(picked, trainees, users) {
   var ids = {}, missing = [];
   picked.forEach(function (x) {
@@ -1137,7 +1210,6 @@ function trMatch(picked, trainees, users) {
   return { ids: ids, missing: missing };
 }
 
-/** Xuất tệp Excel nhiều sheet theo danh sách đang lọc. */
 function trReport(rows) {
   if (!rows.length) return toast('Không có dữ liệu để xuất.', 'err');
   if (!window.XLSX) return toast('Không tải được thư viện Excel. Hãy tải lại trang.', 'err');
@@ -1152,9 +1224,9 @@ function trReport(rows) {
   group('Chuoi - Chuc danh', 'Nhóm', function (x) { return TR_CHAIN[x.Chain] + ' - ' + TR_ROLE[x.Role]; });
   group('Noi HV', 'Nơi HV', function (x) { return x.Place; });
   if (ME.Role === 'admin') group('Giao vien', 'Giáo viên', function (x) { return x.OwnerName; });
-  add('Chi tiet', [['Mã HS', 'Họ và tên', 'Chuỗi', 'Chức danh', 'Nơi HV', 'Giáo viên', 'Bắt đầu', 'Hết hạn ĐT', 'Tiến độ', 'Tình trạng', 'Điểm GĐ1', 'Điểm GĐ2', 'Ngày ngừng', 'Lý do ngừng']].concat(rows.map(function (x) {
-    var score = function (c) { var m = x.Milestones.filter(function (k) { return k.Code === c; })[0]; return m && m.Score != null ? m.Score : ''; };
-    return [x.Code, x.FullName, TR_CHAIN[x.Chain], TR_ROLE[x.Role], x.Place, x.OwnerName, fmtD(x.StartDate), fmtD(x.EndDate), x.DoneCount + '/' + x.Total, TR_ST[x.Overall][1], score('GD1_EVAL'), score('GD2_EVAL'), x.StoppedDate ? fmtD(x.StoppedDate) : '', x.StopReason];
+  add('Chi tiet', [['Mã HS', 'Họ và tên', 'Chuỗi', 'Chức danh', 'Nơi HV', 'Giáo viên', 'Bắt đầu', 'Hết hạn ĐT', 'Tiến độ', 'Tình trạng', 'Điểm GĐ1', 'Điểm GĐ2', 'Điểm bài thu hoạch', 'Ngày ngừng', 'Lý do ngừng']].concat(rows.map(function (x) {
+    var st = trEvalState(x);
+    return [x.Code, x.FullName, TR_CHAIN[x.Chain], TR_ROLE[x.Role], x.Place, x.OwnerName, fmtD(x.StartDate), fmtD(x.EndDate), x.DoneCount + '/' + x.Total, TR_ST[st.overall][1], st.gd1 != null ? st.gd1 : '', st.gd2 != null ? st.gd2 : '', st.essay != null ? st.essay : '', x.StoppedDate ? fmtD(x.StoppedDate) : '', x.StopReason];
   })));
   var todo = [];
   rows.filter(trActive).forEach(function (x) {
@@ -1214,46 +1286,62 @@ function traineeImport(done) {
   };
 }
 
-/* ---------- Màn hình theo dõi đào tạo (chỉ bảng & thao tác, đã gỡ biểu đồ) ---------- */
+/* ---------- Màn hình theo dõi đào tạo (danh sách học viên có điểm đánh giá & điểm bài thu hoạch) ---------- */
 TV.trainees = function () {
   var st = { q: '', chain: '', role: '', state: '', page: 1, size: 20, all: [] }, sel = {};
   var opt = function (o, all) { return '<option value="">' + all + '</option>' + Object.keys(o).map(function (k) { return '<option value="' + k + '">' + (Array.isArray(o[k]) ? o[k][1] : o[k]) + '</option>'; }).join(''); };
   main((ME.Role === 'teacher' ? stTabs('trainees') : '') +
     '<div class="page-head"><h2>Theo dõi đào tạo học viên</h2><div class="btns"><button class="btn" id="bx">Xuất CSV</button><button class="btn" id="br">Báo cáo Excel</button><button class="btn primary" id="bi">Nhập từ Excel</button></div></div>' +
+    '<div class="note">Điều kiện hoàn thành (điểm đạt từ <b>6/10</b>): <b>NV</b> cần hoàn thành mốc & có điểm đánh giá ≥ 6; <b>CHT</b> cần hoàn thành mốc & có điểm đánh giá GĐ 1, GĐ 2 và bài thu hoạch đều ≥ 6.</div>' +
     '<div class="stats" id="ss"></div>' +
     '<div class="card"><div class="btns" style="margin-bottom:10px"><button class="btn primary" id="bl" disabled>Sang tài khoản làm bài (0)</button></div><div class="filters"><div><label>Tìm kiếm</label><input id="fq" placeholder="Mã HS, họ tên, nơi HV"></div>' +
     '<div><label>Chuỗi</label><select id="fc">' + opt(TR_CHAIN, 'Tất cả') + '</select></div><div><label>Chức danh</label><select id="fr">' + opt(TR_ROLE, 'Tất cả') + '</select></div>' +
     '<div><label>Tình trạng</label><select id="fs">' + opt(TR_ST, 'Tất cả') + '</select></div><div><label>Bắt đầu từ ngày</label><input type="date" id="f1"></div><div><label>Đến ngày</label><input type="date" id="f2"></div></div><div id="tb"></div><div id="pg"></div></div>');
   if (ME.Role === 'admin') $('#bi').classList.add('hidden');
+
   function filtered() {
     var q = normH(st.q);
     return st.all.filter(function (x) {
-      return (!st.from || x.StartDate >= st.from) && (!st.to || x.StartDate <= st.to) && (!st.chain || x.Chain === st.chain) && (!st.role || x.Role === st.role) && (!st.state || x.Overall === st.state) &&
+      var ov = trEvalState(x).overall;
+      return (!st.from || x.StartDate >= st.from) && (!st.to || x.StartDate <= st.to) && (!st.chain || x.Chain === st.chain) && (!st.role || x.Role === st.role) && (!st.state || ov === st.state) &&
         (!q || normH(x.Code + ' ' + x.FullName + ' ' + x.Place).indexOf(q) >= 0);
     });
   }
+
   function draw() {
     var c = { Overdue: 0, Soon: 0, Done: 0 };
-    st.all.forEach(function (x) { if (c[x.Overall] !== undefined) c[x.Overall]++; });
-    $('#ss').innerHTML = [['Đang theo dõi', st.all.filter(function (x) { return x.Overall !== 'Stopped'; }).length, ''], ['Ngừng theo dõi', st.all.filter(function (x) { return x.Overall === 'Stopped'; }).length, 's-grey'], ['Có mốc quá hạn', c.Overdue, 's-err'], ['Sắp đến hạn (≤ 3 ngày)', c.Soon, 's-warn'], ['Hoàn thành', c.Done, 's-ok']]
+    st.all.forEach(function (x) {
+      var ov = trEvalState(x).overall;
+      if (c[ov] !== undefined) c[ov]++;
+    });
+    $('#ss').innerHTML = [['Đang theo dõi', st.all.filter(trActive).length, ''], ['Ngừng theo dõi', st.all.filter(function (x) { return !trActive(x); }).length, 's-grey'], ['Có mốc quá hạn', c.Overdue, 's-err'], ['Sắp đến hạn (≤ 3 ngày)', c.Soon, 's-warn'], ['Hoàn thành', c.Done, 's-ok']]
       .map(function (s) { return '<div class="stat ' + s[2] + '"><b>' + s[1] + '</b><span>' + s[0] + '</span></div>'; }).join('');
     var rows = filtered(), page = rows.slice((st.page - 1) * st.size, st.page * st.size);
-    $('#tb').innerHTML = table([['<input type="checkbox" id="ca" title="Chọn tất cả">', function (x) { return '<input type="checkbox" class="ck" data-id="' + x.TraineeID + '"' + (sel[x.TraineeID] ? ' checked' : '') + '>'; }], ['Mã HS', function (x) { return esc(x.Code); }], ['Họ và tên', function (x) { return '<b>' + esc(x.FullName) + '</b>'; }], ['Chuỗi', function (x) { return TR_CHAIN[x.Chain]; }],
-      ['Chức danh', function (x) { return TR_ROLE[x.Role]; }], ['Nơi HV', function (x) { return esc(x.Place) || '—'; }], ['Bắt đầu', function (x) { return fmtD(x.StartDate); }], ['Hết hạn ĐT', function (x) { return fmtD(x.EndDate); }],
-      ['Mốc tiếp theo', function (x) { return x.Next ? esc(x.Next.Label) + '<br><small style="color:var(--mute)">' + fmtD(x.Next.Date) + ' · ' + daysText(x.Next.Days) + '</small>' : '—'; }],
-      ['Tiến độ', function (x) { return x.DoneCount + '/' + x.Total + ' ' + trBadge(x.Overall); }],
-      ['', function (x) { return '<button class="btn sm" data-act="stop" data-id="' + x.TraineeID + '">' + (x.StoppedDate ? 'Theo dõi lại' : 'Ngừng theo dõi') + '</button>' + (ME.Role === 'admin' ? ' <button class="btn sm danger" data-act="del" data-id="' + x.TraineeID + '">Xóa</button>' : ''); }, 'act']],
-      page, 'Chưa có học viên. Bấm "Nhập từ Excel" để thêm.');
+    $('#tb').innerHTML = table([
+      ['<input type="checkbox" id="ca" title="Chọn tất cả">', function (x) { return '<input type="checkbox" class="ck" data-id="' + x.TraineeID + '"' + (sel[x.TraineeID] ? ' checked' : '') + '>'; }],
+      ['Mã HS', function (x) { return esc(x.Code); }],
+      ['Họ và tên', function (x) { return '<b>' + esc(x.FullName) + '</b>'; }],
+      ['Chuỗi', function (x) { return TR_CHAIN[x.Chain]; }],
+      ['Chức danh', function (x) { return TR_ROLE[x.Role]; }],
+      ['Nơi HV', function (x) { return esc(x.Place) || '—'; }],
+      ['Bắt đầu', function (x) { return fmtD(x.StartDate); }],
+      ['Hết hạn ĐT', function (x) { return fmtD(x.EndDate); }],
+      ['Điểm đánh giá', function (x) { return renderEvalCell(x); }],
+      ['Điểm bài thu hoạch', function (x) { return renderEssayCell(x); }],
+      ['Tiến độ & Hoàn thành', function (x) { return '<div><b>' + x.DoneCount + '/' + x.Total + '</b> mốc</div><div style="margin-top:3px">' + renderCompleteCondition(x) + '</div>'; }],
+      ['', function (x) { return '<button class="btn sm" data-act="stop" data-id="' + x.TraineeID + '">' + (x.StoppedDate ? 'Theo dõi lại' : 'Ngừng theo dõi') + '</button>' + (ME.Role === 'admin' ? ' <button class="btn sm danger" data-act="del" data-id="' + x.TraineeID + '">Xóa</button>' : ''); }, 'act']
+    ], page, 'Chưa có học viên. Bấm "Nhập từ Excel" để thêm.');
     $('#tb').querySelectorAll('tbody tr').forEach(function (row, i) {
-      var x = page[i];
+      var x = page[i], ov = trEvalState(x).overall;
       row.dataset.act = 'view'; row.dataset.id = x.TraineeID; row.tabIndex = 0;
-      row.className = 'tr-row' + (x.Overall === 'Done' || x.Overall === 'Stopped' ? ' tr-done' : '');
+      row.className = 'tr-row' + (ov === 'Done' || ov === 'Stopped' ? ' tr-done' : '');
       row.onkeydown = function (e) { if (e.key === 'Enter' && e.target === row) row.click(); };
       row.cells[0].onclick = function (e) { e.stopPropagation(); };
     });
     upd();
     pager($('#pg'), rows.length, st.page, st.size, function (p) { st.page = p; draw(); });
   }
+
   var find = function (id) { return st.all.filter(function (x) { return x.TraineeID === id; })[0]; };
   function upd() {
     var n = Object.keys(sel).length, rows = filtered(), all = $('#ca');
@@ -1287,16 +1375,17 @@ TV.trainees = function () {
   $('#f2').onchange = function () { st.to = this.value; st.page = 1; draw(); };
   $('#br').onclick = function () { trReport(filtered()); };
   $('#bx').onclick = function () {
-    var cols = [['GD1_SCH', 'Lên lịch ĐG thực hành (GĐ1)'], ['GD1_EVAL', 'Ngày ĐG thực hành (GĐ1)'], ['TOPIC', 'Hạn giao đề tài'], ['GD2_SCH', 'Lên lịch ĐG thực hành (GĐ2)'], ['GD2_EVAL', 'Ngày ĐG thực hành (GĐ2)']];
-    downloadCSV('theo-doi-dao-tao.csv', ['Mã HS', 'Họ và tên', 'Chuỗi', 'Chức danh', 'Nơi HV', 'Ngày bắt đầu', 'Hết hạn đào tạo', 'Tình trạng'].concat(cols.map(function (c) { return c[1]; })).concat(['Điểm ĐG thực hành (GĐ1)', 'Điểm ĐG thực hành (GĐ2)']),
+    var cols = [['GD1_SCH', 'Lên lịch ĐG thực hành (GĐ1)'], ['GD1_EVAL', 'Ngày ĐG thực hành (GĐ1)'], ['TOPIC', 'Hạn giao đề tài'], ['SUBMIT', 'Hạn nộp bài thu hoạch'], ['GD2_SCH', 'Lên lịch ĐG thực hành (GĐ2)'], ['GD2_EVAL', 'Ngày ĐG thực hành (GĐ2)']].filter(function (c) {
+      return filtered().some(function (x) { return x.Role === 'CHT' || (c[0] !== 'TOPIC' && c[0] !== 'SUBMIT' && c[0] !== 'GD2_SCH' && c[0] !== 'GD2_EVAL'); });
+    });
+    downloadCSV('theo-doi-dao-tao.csv',
+      ['Mã HS', 'Họ và tên', 'Chuỗi', 'Chức danh', 'Nơi HV', 'Ngày bắt đầu', 'Hết hạn đào tạo', 'Tình trạng'].concat(cols.map(function (c) { return c[1]; })).concat(['Điểm ĐG thực hành (GĐ1)', 'Điểm ĐG thực hành (GĐ2)', 'Điểm bài thu hoạch']),
       filtered().map(function (x) {
-        return [x.Code, x.FullName, TR_CHAIN[x.Chain], TR_ROLE[x.Role], x.Place, fmtD(x.StartDate), fmtD(x.EndDate), TR_ST[x.Overall][1]].concat(cols.map(function (c) {
+        var stRow = trEvalState(x);
+        return [x.Code, x.FullName, TR_CHAIN[x.Chain], TR_ROLE[x.Role], x.Place, fmtD(x.StartDate), fmtD(x.EndDate), TR_ST[stRow.overall][1]].concat(cols.map(function (c) {
           var ms = x.Milestones.filter(function (k) { return k.Code === c[0]; })[0];
           return ms ? fmtD(ms.Date) + (ms.Done ? ' (đã xong)' : '') : '';
-        })).concat(['GD1_EVAL', 'GD2_EVAL'].map(function (c) {
-          var ms = x.Milestones.filter(function (k) { return k.Code === c; })[0];
-          return ms && ms.Score != null ? ms.Score : '';
-        }));
+        })).concat([stRow.gd1 != null ? stRow.gd1 : '', stRow.gd2 != null ? stRow.gd2 : '', stRow.essay != null ? stRow.essay : '']);
       }));
   };
   bind($('#tb'), {
@@ -1324,23 +1413,27 @@ TV.trainees = function () {
 
 function traineeDetail(tr, reopen) {
   var today = toLocalInput(new Date()).slice(0, 10);
+  var stRow = trEvalState(tr);
   var m = modal('Tiến độ đào tạo: ' + esc(tr.FullName),
     '<dl class="kv"><dt>Mã HS</dt><dd>' + esc(tr.Code) + '</dd><dt>Chuỗi / Chức danh</dt><dd>' + TR_CHAIN[tr.Chain] + ' · ' + TR_ROLE[tr.Role] + ' (' + esc(tr.Title) + ')</dd><dt>Nơi HV</dt><dd>' + (esc(tr.Place) || '—') + '</dd>' +
-    '<dt>Bắt đầu đào tạo</dt><dd>' + fmtD(tr.StartDate) + '</dd><dt>Hết hạn đào tạo</dt><dd>' + fmtD(tr.EndDate) + '</dd><dt>Tình trạng</dt><dd>' + trBadge(tr.Overall) + ' (' + tr.DoneCount + '/' + tr.Total + ' mốc)</dd>' + (tr.StoppedDate ? '<dt>Ngừng từ ngày</dt><dd>' + fmtD(tr.StoppedDate) + ' · ' + esc(tr.StopReason) + '</dd>' : '') + '</dl>' +
+    '<dt>Bắt đầu đào tạo</dt><dd>' + fmtD(tr.StartDate) + '</dd><dt>Hết hạn đào tạo</dt><dd>' + fmtD(tr.EndDate) + '</dd><dt>Tình trạng</dt><dd>' + renderCompleteCondition(tr) + ' (' + tr.DoneCount + '/' + tr.Total + ' mốc)</dd>' + (tr.StoppedDate ? '<dt>Ngừng từ ngày</dt><dd>' + fmtD(tr.StoppedDate) + ' · ' + esc(tr.StopReason) + '</dd>' : '') + '</dl>' +
     table([['Mốc', function (x) { return '<b>' + esc(x.Label) + '</b>'; }], ['Hạn', function (x) { return fmtD(x.Date) + '<br><small style="color:var(--mute)">' + (x.Done || x.Info || tr.StoppedDate ? '' : daysText(x.Days)) + '</small>'; }],
       ['Trạng thái', function (x) { return x.Info || (tr.StoppedDate && !x.Done) ? '—' : trBadge(x.State); }],
-      ['Ghi nhận', function (x) {
+      ['Ghi nhận & Điểm (đạt ≥ 6)', function (x) {
         if (x.Info) return '<span style="color:var(--mute)">Chỉ để theo dõi, không cần xác nhận</span>';
-        var isEval = /_EVAL$/.test(x.Code);
-        if (tr.StoppedDate) return x.Done ? 'Xong ngày ' + fmtD(x.DoneDate) + (x.Score != null ? ' · Điểm: <b>' + esc(x.Score) + '</b>/10' : '') : '—';
-        if (x.Done) return 'Xong ngày ' + fmtD(x.DoneDate) + (isEval && x.Score != null ? ' · Điểm: <b>' + esc(x.Score) + '</b>/10' : '') + ' <button class="btn sm" data-act="undo" data-id="' + x.Code + '">Bỏ đánh dấu</button>';
-        return (isEval ? '<input id="s_' + x.Code + '" inputmode="decimal" placeholder="Điểm (thang 10)" style="width:130px;margin-bottom:4px"><br>' : '') +
+        var needsScore = /_EVAL$/.test(x.Code) || x.Code === 'SUBMIT';
+        var scHtml = needsScore && x.Score != null
+          ? ' · Điểm: <span class="' + (Number(x.Score) >= TR_PASS ? 'sc-pass' : 'sc-fail') + '">' + esc(x.Score) + '/10</span> (' + (Number(x.Score) >= TR_PASS ? 'Đạt' : 'Chưa đạt') + ')'
+          : '';
+        if (tr.StoppedDate) return x.Done ? 'Xong ngày ' + fmtD(x.DoneDate) + scHtml : '—';
+        if (x.Done) return 'Xong ngày ' + fmtD(x.DoneDate) + scHtml + ' <button class="btn sm" data-act="undo" data-id="' + x.Code + '">Bỏ đánh dấu</button>';
+        return (needsScore ? '<input id="s_' + x.Code + '" inputmode="decimal" placeholder="Điểm (0–10, đạt ≥ 6)" style="width:155px;margin-bottom:4px"><br>' : '') +
           '<input type="date" id="d_' + x.Code + '" value="' + today + '" style="width:150px"> <button class="btn sm primary" data-act="done" data-id="' + x.Code + '">Hoàn thành</button>';
       }, 'act']], tr.Milestones), { wide: true });
   bind(m.el, {
     done: function (code) {
       var s = m.$('#s_' + code);
-      if (s && !s.value.trim()) return toast('Hãy nhập điểm đánh giá.', 'err');
+      if (s && !s.value.trim()) return toast('Hãy nhập điểm (thang 10).', 'err');
       call('trainees.mark', { TraineeID: tr.TraineeID, code: code, done: true, doneDate: m.$('#d_' + code).value, score: s ? s.value : '' }, 'Đã ghi nhận.').then(function () { m.close(); reopen(tr.TraineeID); }).catch(function () { });
     },
     undo: function (code) {
