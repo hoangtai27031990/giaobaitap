@@ -101,6 +101,7 @@ td.act{white-space:nowrap}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .b-Assigned{background:var(--info-bg);color:#1d3fa8}.b-InProgress{background:var(--warn-bg);color:var(--warn)}
 .b-Submitted{background:var(--ok-bg);color:var(--ok)}.b-Overdue{background:var(--err-bg);color:var(--err)}.b-Cancelled,.b-Locked{background:var(--grey-bg);color:#475467}.b-Active{background:var(--ok-bg);color:var(--ok)}
+tr.tr-row{cursor:pointer}tr.tr-done td{opacity:.45;background:#f3f4f6}tr.tr-done:hover td{opacity:.75}
 .late{color:var(--err);font-size:12px;margin-left:4px}
 /* modal / toast / loading */
 .overlay{position:fixed;inset:0;background:rgba(16,24,40,.5);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:50;overflow:auto}
@@ -446,20 +447,68 @@ TV.dashboard = function () {
 };
 
 /* ---------- Học viên ---------- */
-TV.students = function () {
+TV.students = function (link) {
   var st = { q: '', status: '', page: 1, size: 15, all: [] };
+  var only = link ? link.ids : null, missing = link ? link.missing : [], sel = {}, shown = [];
+  if (only) Object.keys(only).forEach(function (i) { sel[i] = 1; });
   main(stTabs('students') + '<div class="page-head"><h2>Quản lý học viên</h2><div class="btns"><button class="btn" id="bx">Xuất Excel</button><button class="btn" id="bb">Tạo hàng loạt</button><button class="btn primary" id="bn">+ Tạo học viên</button></div></div>' +
-    '<div class="card"><div class="filters"><div><label>Tìm kiếm</label><input id="fq" placeholder="Tên, tên đăng nhập, email, mã"></div><div><label>Trạng thái</label><select id="fs"><option value="">Tất cả</option><option value="Active">Hoạt động</option><option value="Locked">Đã khóa</option></select></div></div><div id="tb"></div><div id="pg"></div></div>');
+    '<div id="lk"></div><div class="card"><div class="btns" style="margin-bottom:10px"><button class="btn primary" id="bg2" disabled>Giao bài (0)</button></div><div class="filters"><div><label>Tìm kiếm</label><input id="fq" placeholder="Tên, tên đăng nhập, email, mã"></div><div><label>Trạng thái</label><select id="fs"><option value="">Tất cả</option><option value="Active">Hoạt động</option><option value="Locked">Đã khóa</option></select></div></div><div id="tb"></div><div id="pg"></div></div>');
   if (ME.Role === 'admin') ['#bx', '#bb', '#bn'].forEach(function (s) { $(s).classList.add('hidden'); });
   function draw() {
     var q = st.q.toLowerCase();
-    var rows = st.all.filter(function (u) { return (!st.status || u.Status === st.status) && (!q || (u.FullName + ' ' + u.Username + ' ' + u.Email + ' ' + u.UserID).toLowerCase().indexOf(q) >= 0); });
+    var rows = st.all.filter(function (u) { return (!only || only[u.UserID]) && (!st.status || u.Status === st.status) && (!q || (u.FullName + ' ' + u.Username + ' ' + u.Email + ' ' + u.UserID).toLowerCase().indexOf(q) >= 0); });
     var page = rows.slice((st.page - 1) * st.size, st.page * st.size);
-    $('#tb').innerHTML = table([['Mã', function (u) { return esc(u.UserID); }], ['Họ và tên', function (u) { return '<b>' + esc(u.FullName) + '</b>'; }], ['Tên đăng nhập', function (u) { return esc(u.Username); }], ['Email', function (u) { return esc(u.Email) || '—'; }],
+    shown = rows;
+    $('#tb').innerHTML = table([['<input type="checkbox" id="ca" title="Chọn tất cả">', function (u) { return '<input type="checkbox" class="ck" data-id="' + u.UserID + '"' + (sel[u.UserID] ? ' checked' : '') + '>'; }], ['Mã', function (u) { return esc(u.UserID); }], ['Họ và tên', function (u) { return '<b>' + esc(u.FullName) + '</b>'; }], ['Tên đăng nhập', function (u) { return esc(u.Username); }], ['Email', function (u) { return esc(u.Email) || '—'; }],
       ['Ngày tạo', function (u) { return fmtDT(u.CreatedAt); }], ['Trạng thái', function (u) { return badge(u.Status); }],
       ['Thao tác', function (u) { return '<button class="btn sm" data-act="edit" data-id="' + u.UserID + '">Sửa</button> <button class="btn sm" data-act="lock" data-id="' + u.UserID + '">' + (u.Status === 'Active' ? 'Khóa' : 'Mở khóa') + '</button> <button class="btn sm" data-act="reset" data-id="' + u.UserID + '">Cấp lại MK</button>'; }, 'act']], page, 'Chưa có học viên. Hãy tạo tài khoản đầu tiên.');
     pager($('#pg'), rows.length, st.page, st.size, function (p) { st.page = p; draw(); });
+    upd();
   }
+  function upd() {
+    var n = Object.keys(sel).length, b = $('#bg2'), all = $('#ca');
+    b.textContent = 'Giao bài (' + n + ')'; b.disabled = !n;
+    if (all) {
+      var c = shown.filter(function (u) { return sel[u.UserID]; }).length;
+      all.checked = c > 0 && c === shown.length; all.indeterminate = c > 0 && c < shown.length;
+    }
+  }
+  function banner() {
+    if (!link) return;
+    $('#lk').innerHTML = only ? '<div class="note">Đang xem <b>' + Object.keys(only).length + '</b> tài khoản của học viên được chọn từ Theo dõi đào tạo. ' +
+      (missing.length ? '<b>' + missing.length + '</b> học viên chưa có tài khoản: ' + missing.map(function (x) { return esc(x.FullName) + ' (' + esc(x.Code) + ')'; }).join(', ') + '. ' : '') +
+      '<div class="btns" style="margin-top:6px">' + (missing.length && ME.Role === 'teacher' ? '<button class="btn sm primary" id="mk">Tạo ' + missing.length + ' tài khoản còn thiếu</button>' : '') + '<button class="btn sm" id="sa2">Hiện tất cả tài khoản</button></div></div>' : '';
+    if ($('#sa2')) $('#sa2').onclick = function () { only = null; st.page = 1; banner(); draw(); };
+    if ($('#mk')) $('#mk').onclick = function () {
+      if (missing.length > 200) return toast('Mỗi lần tạo tối đa 200 tài khoản. Hãy chọn ít học viên hơn.', 'err');
+      call('students.create', { items: missing.map(function (x) { return { fullName: x.FullName, username: trUsername(x.Code) }; }) }).then(function (r) {
+        r.forEach(function (a) { only[a.UserID] = 1; sel[a.UserID] = 1; });
+        missing = []; showCreds(r); banner(); load();
+      }).catch(function () { });
+    };
+  }
+  $('#tb').onchange = function (e) {
+    var t = e.target;
+    if (t.id === 'ca') shown.forEach(function (u) { if (t.checked) sel[u.UserID] = 1; else delete sel[u.UserID]; });
+    else if (t.classList.contains('ck')) { if (t.checked) sel[t.dataset.id] = 1; else delete sel[t.dataset.id]; }
+    else return;
+    $('#tb').querySelectorAll('.ck').forEach(function (c) { c.checked = !!sel[c.dataset.id]; });
+    upd();
+  };
+  $('#bg2').onclick = function () {
+    call('assignments.list').then(function (list) {
+      var act = list.filter(function (a) { return a.Status === 'Active'; });
+      if (!act.length) return toast('Chưa có bài tập đang hoạt động để giao.', 'err');
+      var m = modal('Chọn bài tập', '<label>Bài tập</label><select id="pa">' + act.map(function (a, i) { return '<option value="' + i + '">' + esc(a.Title) + '</option>'; }).join('') + '</select><div class="mf"><button class="btn" id="c">Hủy</button><button class="btn primary" id="k">Tiếp tục</button></div>');
+      m.$('#c').onclick = m.close;
+      m.$('#k').onclick = function () {
+        var a = act[+m.$('#pa').value]; m.close();
+        assignForm(a, function () { sel = {}; load(); }, Object.keys(sel));
+      };
+    }).catch(function () { });
+  };
+  if (ME.Role !== 'teacher') $('#bg2').classList.add('hidden');
+  banner();
   function load() { call('students.list', {}).then(function (r) { st.all = r; draw(); }).catch(function () { }); }
   $('#fq').oninput = function () { st.q = this.value; st.page = 1; draw(); };
   $('#fs').onchange = function () { st.status = this.value; st.page = 1; draw(); };
@@ -559,7 +608,7 @@ function assignmentForm(a, done) {
       }).then(function () { m.close(); done(); }).catch(function (e) { if (e) toast(e.message, 'err'); });
   };
 }
-function assignForm(a, done) {
+function assignForm(a, done, pre) {
   call('students.list', { status: 'Active' }).then(function (students) {
     if (!students.length) return toast('Chưa có học viên hoạt động để giao bài.', 'err');
     var now = new Date(), due = new Date(now.getTime() + 7 * 864e5); due.setHours(23, 59, 0, 0);
@@ -567,6 +616,11 @@ function assignForm(a, done) {
       '<label><input type="checkbox" id="al"' + (a.AllowLate === 'TRUE' ? ' checked' : '') + '> Cho phép nộp trễ</label><label>Chọn học viên (<span id="cnt">0</span> đã chọn)</label><input id="sq" placeholder="Tìm học viên..."><div style="margin:6px 0"><label style="font-weight:400;margin:0"><input type="checkbox" id="all"> Chọn tất cả đang hiển thị</label></div>' +
       '<div class="picklist" id="pl"></div><div class="mf"><button class="btn" id="c">Hủy</button><button class="btn primary" id="g">Giao bài</button></div>', { wide: true, sticky: true });
     var picked = {};
+    if (pre) {
+      students.forEach(function (x) { if (!x.HasAssignment && pre.indexOf(x.UserID) >= 0) picked[x.UserID] = 1; });
+      var skip = pre.length - Object.keys(picked).length;
+      if (skip) toast(skip + ' học viên đã có bài hoặc bị khóa nên không được chọn.', 'err');
+    }
     function draw() {
       var q = m.$('#sq').value.toLowerCase();
       var list = students.filter(function (s) { return !s.HasAssignment && (s.FullName + ' ' + s.Username).toLowerCase().indexOf(q) >= 0; });
@@ -922,6 +976,26 @@ function parseTraineeBook(wb) {
   return out;
 }
 
+/** Tên đăng nhập tạo từ Mã HS (dùng để liên kết hai danh sách). */
+function trUsername(code) {
+  var u = normH(code).replace(/[^a-z0-9._-]/g, '');
+  return (u.length < 3 ? 'hs' + u : u).slice(0, 30);
+}
+/** Ghép theo Mã HS = tên đăng nhập; nếu không có thì theo họ tên, chỉ khi họ tên là duy nhất ở cả hai bên. */
+function trMatch(picked, trainees, users) {
+  var ids = {}, missing = [];
+  picked.forEach(function (x) {
+    var mine = users.filter(function (u) { return u.CreatedBy === x.OwnerID; }), name = normH(x.FullName);
+    var hit = mine.filter(function (u) { return String(u.Username).toLowerCase() === trUsername(x.Code); });
+    if (!hit.length && trainees.filter(function (y) { return y.OwnerID === x.OwnerID && normH(y.FullName) === name; }).length === 1) {
+      var same = mine.filter(function (u) { return normH(u.FullName) === name; });
+      if (same.length === 1) hit = same;
+    }
+    if (hit.length) ids[hit[0].UserID] = 1; else missing.push(x);
+  });
+  return { ids: ids, missing: missing };
+}
+
 function traineeImport(done) {
   var items = [], names = [], skip = {};
   var m = modal('Nhập học viên từ Excel',
@@ -970,10 +1044,10 @@ function traineeImport(done) {
 
 /* ---------- Màn hình theo dõi ---------- */
 TV.trainees = function () {
-  var st = { q: '', chain: '', role: '', state: '', page: 1, size: 20, all: [] };
+  var st = { q: '', chain: '', role: '', state: '', page: 1, size: 20, all: [] }, sel = {};
   var opt = function (o, all) { return '<option value="">' + all + '</option>' + Object.keys(o).map(function (k) { return '<option value="' + k + '">' + (Array.isArray(o[k]) ? o[k][1] : o[k]) + '</option>'; }).join(''); };
   main(stTabs('trainees') + '<div class="page-head"><h2>Theo dõi đào tạo học viên</h2><div class="btns"><button class="btn" id="bx">Xuất CSV</button><button class="btn primary" id="bi">Nhập từ Excel</button></div></div>' +
-    '<div class="stats" id="ss"></div><div class="card"><div class="filters"><div><label>Tìm kiếm</label><input id="fq" placeholder="Mã HS, họ tên, nơi HV"></div>' +
+    '<div class="stats" id="ss"></div><div class="card"><div class="btns" style="margin-bottom:10px"><button class="btn primary" id="bl" disabled>Sang tài khoản làm bài (0)</button></div><div class="filters"><div><label>Tìm kiếm</label><input id="fq" placeholder="Mã HS, họ tên, nơi HV"></div>' +
     '<div><label>Chuỗi</label><select id="fc">' + opt(TR_CHAIN, 'Tất cả') + '</select></div><div><label>Chức danh</label><select id="fr">' + opt(TR_ROLE, 'Tất cả') + '</select></div>' +
     '<div><label>Tình trạng</label><select id="fs">' + opt(TR_ST, 'Tất cả') + '</select></div></div><div id="tb"></div><div id="pg"></div></div>');
   if (ME.Role === 'admin') $('#bi').classList.add('hidden');
@@ -991,15 +1065,43 @@ TV.trainees = function () {
     $('#ss').innerHTML = [['Tổng học viên', st.all.length, ''], ['Có mốc quá hạn', c.Overdue, 's-err'], ['Sắp đến hạn (≤ 3 ngày)', c.Soon, 's-warn'], ['Hoàn thành', c.Done, 's-ok']]
       .map(function (s) { return '<div class="stat ' + s[2] + '"><b>' + s[1] + '</b><span>' + s[0] + '</span></div>'; }).join('');
     var rows = filtered(), page = rows.slice((st.page - 1) * st.size, st.page * st.size);
-    $('#tb').innerHTML = table([['Mã HS', function (x) { return esc(x.Code); }], ['Họ và tên', function (x) { return '<b>' + esc(x.FullName) + '</b>'; }], ['Chuỗi', function (x) { return TR_CHAIN[x.Chain]; }],
+    $('#tb').innerHTML = table([['<input type="checkbox" id="ca" title="Chọn tất cả">', function (x) { return '<input type="checkbox" class="ck" data-id="' + x.TraineeID + '"' + (sel[x.TraineeID] ? ' checked' : '') + '>'; }], ['Mã HS', function (x) { return esc(x.Code); }], ['Họ và tên', function (x) { return '<b>' + esc(x.FullName) + '</b>'; }], ['Chuỗi', function (x) { return TR_CHAIN[x.Chain]; }],
       ['Chức danh', function (x) { return TR_ROLE[x.Role]; }], ['Nơi HV', function (x) { return esc(x.Place) || '—'; }], ['Bắt đầu', function (x) { return fmtD(x.StartDate); }], ['Hết hạn ĐT', function (x) { return fmtD(x.EndDate); }],
       ['Mốc tiếp theo', function (x) { return x.Next ? esc(x.Next.Label) + '<br><small style="color:var(--mute)">' + fmtD(x.Next.Date) + ' · ' + daysText(x.Next.Days) + '</small>' : '—'; }],
       ['Tiến độ', function (x) { return x.DoneCount + '/' + x.Total + ' ' + trBadge(x.Overall); }],
       ['', function (x) { return '<button class="btn sm" data-act="view" data-id="' + x.TraineeID + '">Chi tiết</button>' + (ME.Role === 'admin' ? ' <button class="btn sm danger" data-act="del" data-id="' + x.TraineeID + '">Xóa</button>' : ''); }, 'act']],
       page, 'Chưa có học viên. Bấm "Nhập từ Excel" để thêm.');
+    $('#tb').querySelectorAll('tbody tr').forEach(function (row, i) {
+      var x = page[i];
+      row.dataset.act = 'view'; row.dataset.id = x.TraineeID; row.tabIndex = 0;
+      row.className = 'tr-row' + (x.Overall === 'Done' ? ' tr-done' : '');
+      row.onkeydown = function (e) { if (e.key === 'Enter' && e.target === row) row.click(); };
+      row.cells[0].onclick = function (e) { e.stopPropagation(); };   // tích chọn không mở chi tiết
+    });
+    upd();
     pager($('#pg'), rows.length, st.page, st.size, function (p) { st.page = p; draw(); });
   }
   var find = function (id) { return st.all.filter(function (x) { return x.TraineeID === id; })[0]; };
+  function upd() {
+    var n = Object.keys(sel).length, rows = filtered(), all = $('#ca');
+    $('#bl').textContent = 'Sang tài khoản làm bài (' + n + ')'; $('#bl').disabled = !n;
+    if (all) {
+      var c = rows.filter(function (x) { return sel[x.TraineeID]; }).length;
+      all.checked = c > 0 && c === rows.length; all.indeterminate = c > 0 && c < rows.length;
+    }
+  }
+  $('#tb').onchange = function (e) {
+    var t = e.target;
+    if (t.id === 'ca') filtered().forEach(function (x) { if (t.checked) sel[x.TraineeID] = 1; else delete sel[x.TraineeID]; });
+    else if (t.classList.contains('ck')) { if (t.checked) sel[t.dataset.id] = 1; else delete sel[t.dataset.id]; }
+    else return;
+    $('#tb').querySelectorAll('.ck').forEach(function (c) { c.checked = !!sel[c.dataset.id]; });
+    upd();
+  };
+  $('#bl').onclick = function () {
+    var picked = st.all.filter(function (x) { return sel[x.TraineeID]; });
+    call('students.list', {}).then(function (users) { TV.students(trMatch(picked, st.all, users)); }).catch(function () { });
+  };
   function load(cb) { call('trainees.list', { all: true }).then(function (r) { st.all = r.rows || []; draw(); if (cb) cb(); }).catch(function (e) { console.error(e); }); }
   function reopen(id) { load(function () { var x = find(id); if (x) traineeDetail(x, reopen); }); }
   $('#fq').oninput = function () { st.q = this.value; st.page = 1; draw(); };
@@ -1037,9 +1139,10 @@ function traineeDetail(tr, reopen) {
   var m = modal('Tiến độ đào tạo: ' + esc(tr.FullName),
     '<dl class="kv"><dt>Mã HS</dt><dd>' + esc(tr.Code) + '</dd><dt>Chuỗi / Chức danh</dt><dd>' + TR_CHAIN[tr.Chain] + ' · ' + TR_ROLE[tr.Role] + ' (' + esc(tr.Title) + ')</dd><dt>Nơi HV</dt><dd>' + (esc(tr.Place) || '—') + '</dd>' +
     '<dt>Bắt đầu đào tạo</dt><dd>' + fmtD(tr.StartDate) + '</dd><dt>Hết hạn đào tạo</dt><dd>' + fmtD(tr.EndDate) + '</dd><dt>Tình trạng</dt><dd>' + trBadge(tr.Overall) + ' (' + tr.DoneCount + '/' + tr.Total + ' mốc)</dd></dl>' +
-    table([['Mốc', function (x) { return '<b>' + esc(x.Label) + '</b>'; }], ['Hạn', function (x) { return fmtD(x.Date) + '<br><small style="color:var(--mute)">' + (x.Done ? '' : daysText(x.Days)) + '</small>'; }],
-      ['Trạng thái', function (x) { return trBadge(x.State); }],
+    table([['Mốc', function (x) { return '<b>' + esc(x.Label) + '</b>'; }], ['Hạn', function (x) { return fmtD(x.Date) + '<br><small style="color:var(--mute)">' + (x.Done || x.Info ? '' : daysText(x.Days)) + '</small>'; }],
+      ['Trạng thái', function (x) { return x.Info ? '—' : trBadge(x.State); }],
       ['Ghi nhận', function (x) {
+        if (x.Info) return '<span style="color:var(--mute)">Chỉ để theo dõi, không cần xác nhận</span>';
         var isEval = /_EVAL$/.test(x.Code);
         if (x.Done) return 'Xong ngày ' + fmtD(x.DoneDate) + (isEval && x.Score != null ? ' · Điểm: <b>' + esc(x.Score) + '</b>/10' : '') + ' <button class="btn sm" data-act="undo" data-id="' + x.Code + '">Bỏ đánh dấu</button>';
         return (isEval ? '<input id="s_' + x.Code + '" inputmode="decimal" placeholder="Điểm (thang 10)" style="width:130px;margin-bottom:4px"><br>' : '') +
