@@ -157,7 +157,7 @@ tr.tr-row{cursor:pointer}tr.tr-done td{opacity:.5;background:#f3f4f6}tr.tr-done:
 <div id="modal-root"></div>
 <script>
 /* ========== Lõi ứng dụng: gọi API, tiện ích UI, đăng nhập, khung giao diện ========== */
-var TOKEN = null, ME = null, SYS = 'Hệ thống giao bài tập', mem = {};
+var TOKEN = null, ME = null, SYS = 'Theo dõi học viên và giao bài tập', mem = {};
 var store = {
   get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return mem[k] || null; } },
   set: function (k, v) { try { sessionStorage.setItem(k, v); } catch (e) { mem[k] = v; } },
