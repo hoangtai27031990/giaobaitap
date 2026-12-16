@@ -1238,6 +1238,33 @@ function trReport(rows) {
   toast('Đã xuất báo cáo.', 'ok');
 }
 
+function traineeForm(all, done) {
+  var opts = function (o) { return Object.keys(o).map(function (k) { return '<option value="' + k + '">' + o[k] + '</option>'; }).join(''); };
+  var m = modal('Thêm học viên',
+    '<label for="nc">Mã HS *</label><input id="nc" maxlength="30">' +
+    '<div class="grade-row"><div><label for="nl">Họ và tên đệm *</label><input id="nl" maxlength="100"></div><div><label for="nf">Tên *</label><input id="nf" maxlength="100"></div></div>' +
+    '<div class="grade-row"><div><label for="nh">Chuỗi</label><select id="nh">' + opts(TR_CHAIN) + '</select></div><div><label for="nr">Chức danh</label><select id="nr">' + opts(TR_ROLE) + '</select></div></div>' +
+    '<label for="np">Nơi học việc</label><input id="np" maxlength="100">' +
+    '<label for="nd">Ngày bắt đầu đào tạo *</label><input type="date" id="nd" value="' + toLocalInput(new Date()).slice(0, 10) + '">' +
+    '<div class="mf"><button class="btn" id="c">Hủy</button><button class="btn primary" id="s">Thêm học viên</button></div>', { sticky: true });
+  m.$('#c').onclick = m.close;
+  m.$('#nc').focus();
+  m.$('#s').onclick = function () {
+    var chain = m.$('#nh').value, role = m.$('#nr').value;
+    var it = { code: cleanS(m.$('#nc').value), last: cleanS(m.$('#nl').value), first: cleanS(m.$('#nf').value),
+      chain: chain, role: role, title: (chain === 'CF' ? 'CF-' : '') + role,
+      place: cleanS(m.$('#np').value), startDate: m.$('#nd').value };
+    if (!it.code || !it.last || !it.first || !it.startDate) return toast('Hãy nhập đủ các mục có dấu *.', 'err');
+    // Server sẽ ghi đè nếu trùng Mã HS, nên chặn ngay tại đây
+    var dup = all.filter(function (x) { return x.OwnerID === ME.UserID && String(x.Code).trim().toUpperCase() === it.code.toUpperCase(); })[0];
+    if (dup) return toast('Mã HS đã có: ' + dup.FullName + '.', 'err');
+    call('trainees.import', { items: [it] }).then(function (r) {
+      if (r.errors.length) return toast(r.errors.join(' '), 'err');
+      m.close(); toast('Đã thêm học viên.', 'ok'); done();
+    }).catch(function () { });
+  };
+}
+
 function traineeImport(done) {
   var items = [], names = [], skip = {};
   var m = modal('Nhập học viên từ Excel',
@@ -1290,13 +1317,13 @@ TV.trainees = function () {
   var isAdmin = ME.Role === 'admin';
   var opt = function (o, all) { return '<option value="">' + all + '</option>' + Object.keys(o).map(function (k) { return '<option value="' + k + '">' + (Array.isArray(o[k]) ? o[k][1] : o[k]) + '</option>'; }).join(''); };
   main((ME.Role === 'teacher' ? stTabs('trainees') : '') +
-    '<div class="page-head"><h2>Theo dõi đào tạo học viên</h2><div class="btns"><button class="btn" id="bx">Xuất CSV</button><button class="btn" id="br">Báo cáo Excel</button><button class="btn primary" id="bi">Nhập từ Excel</button></div></div>' +
+    '<div class="page-head"><h2>Theo dõi đào tạo học viên</h2><div class="btns"><button class="btn" id="bx">Xuất CSV</button><button class="btn" id="br">Báo cáo Excel</button><button class="btn" id="bi">Nhập từ Excel</button><button class="btn primary" id="ba">+ Thêm học viên</button></div></div>' +
     '<div class="note">Điều kiện hoàn thành (điểm đạt từ <b>6/10</b>): <b>NV</b> cần hoàn thành mốc & có điểm đánh giá ≥ 6; <b>CHT</b> cần hoàn thành mốc & có điểm đánh giá GĐ 1, GĐ 2 và bài thu hoạch đều ≥ 6.</div>' +
     '<div class="stats" id="ss"></div>' +
     '<div class="card"><div class="btns" style="margin-bottom:10px"><button class="btn primary" id="bl" disabled>Sang tài khoản làm bài (0)</button><button class="btn danger" id="bd" disabled>Xóa đã chọn (0)</button></div><div class="filters"><div><label>Tìm kiếm</label><input id="fq" placeholder="Mã HS, họ tên, nơi HV"></div>' +
     '<div><label>Chuỗi</label><select id="fc">' + opt(TR_CHAIN, 'Tất cả') + '</select></div><div><label>Chức danh</label><select id="fr">' + opt(TR_ROLE, 'Tất cả') + '</select></div>' +
     '<div><label>Tình trạng</label><select id="fs">' + opt(TR_ST, 'Tất cả') + '</select></div><div><label>Bắt đầu từ ngày</label><input type="date" id="f1"></div><div><label>Đến ngày</label><input type="date" id="f2"></div></div><div id="tb"></div><div id="pg"></div></div>');
-  if (isAdmin) $('#bi').classList.add('hidden');
+  if (isAdmin) { $('#bi').classList.add('hidden'); $('#ba').classList.add('hidden'); }
   else $('#bd').classList.add('hidden');
 
   function filtered() {
@@ -1404,6 +1431,7 @@ TV.trainees = function () {
   $('#fr').onchange = function () { st.role = this.value; st.page = 1; draw(); };
   $('#fs').onchange = function () { st.state = this.value; st.page = 1; draw(); };
   $('#bi').onclick = function () { traineeImport(load); };
+  $('#ba').onclick = function () { traineeForm(st.all, load); };
   $('#f1').onchange = function () { st.from = this.value; st.page = 1; draw(); };
   $('#f2').onchange = function () { st.to = this.value; st.page = 1; draw(); };
   $('#br').onclick = function () { trReport(filtered()); };
