@@ -356,10 +356,10 @@ function exportSubmissions(ids) {
 function logoutLocal() { TOKEN = null; ME = null; store.del('tk'); renderLogin(); }
 function renderLogin() {
   $('#app').innerHTML = '<div class="login-wrap"><section class="login-hero"><div class="login-brand"><i>🎓</i>' + esc(SYS) + '</div>' +
-    '<h1>Giao bài, theo dõi và thu bài trực tuyến</h1><p>Giáo viên giao bài, đặt hạn và theo dõi tiến độ. Học viên nhận bài, làm bài và nộp bài mọi lúc mọi nơi.</p>' +
-    '<ul class="feat"><li><b>📋</b><div>Giao bài hàng loạt<span>Chọn nhiều học viên, đặt thời gian bắt đầu và hạn nộp.</span></div></li>' +
-    '<li><b>⏰</b><div>Nhắc nhở tự động<span>Email nhắc giáo viên khi học viên chưa nộp bài.</span></div></li>' +
-    '<li><b>📦</b><div>Xem và xuất bài làm<span>Tải bài làm của một hoặc nhiều học viên.</span></div></li></ul>' +
+    '<h1>Theo dõi học viên và giao bài tập</h1><p>Giáo viên quản lý lộ trình đào tạo, ghi nhận điểm đánh giá và giao bài tập. Học viên nhận bài, làm bài và nộp bài trực tuyến.</p>' +
+   '<ul class="feat"><li><b>🧭</b><div>Theo dõi đào tạo<span>Nắm tiến độ từng mốc, điểm đánh giá và học viên quá hạn.</span></div></li>' +
+    '<li><b>📋</b><div>Giao bài tập<span>Chọn nhiều học viên, đặt thời gian bắt đầu và hạn nộp.</span></div></li>' +
+    '<li><b>⏰</b><div>Nhắc nhở tự động<span>Email nhắc giáo viên về mốc đào tạo và bài chưa nộp.</span></div></li></ul>' +
     '<div class="hero-foot">© ' + new Date().getFullYear() + ' ' + esc(SYS) + '</div></section>' +
     '<section class="login-form"><div class="login-card"><div class="ico">🔑</div><h2>Đăng nhập</h2><span style="color:var(--mute)">Dùng tài khoản do giáo viên cấp.</span>' +
     '<label for="lu">Tên đăng nhập</label><input id="lu" autocomplete="username" autocapitalize="none" placeholder="Nhập tên đăng nhập">' +
