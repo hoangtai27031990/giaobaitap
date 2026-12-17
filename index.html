@@ -149,6 +149,8 @@ tr.tr-row{cursor:pointer}tr.tr-done td{opacity:.5;background:#f3f4f6}tr.tr-done:
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="xuat-danh-gia.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -1323,7 +1325,7 @@ TV.trainees = function () {
   var isAdmin = ME.Role === 'admin';
   var opt = function (o, all) { return '<option value="">' + all + '</option>' + Object.keys(o).map(function (k) { return '<option value="' + k + '">' + (Array.isArray(o[k]) ? o[k][1] : o[k]) + '</option>'; }).join(''); };
   main((ME.Role === 'teacher' ? stTabs('trainees') : '') +
-    '<div class="page-head"><h2>Theo dõi đào tạo học viên</h2><div class="btns"><button class="btn" id="bx">Xuất CSV</button><button class="btn" id="br">Báo cáo Excel</button><button class="btn" id="bi">Nhập từ Excel</button><button class="btn primary" id="ba">+ Thêm học viên</button></div></div>' +
+    '<div class="page-head"><h2>Theo dõi đào tạo học viên</h2><div class="btns"><button class="btn" id="bdg">Xuất danh sách đánh giá</button><button class="btn" id="bx">Xuất CSV</button><button class="btn" id="br">Báo cáo Excel</button><button class="btn" id="bi">Nhập từ Excel</button><button class="btn primary" id="ba">+ Thêm học viên</button></div></div>' +
     '<div class="note">Điều kiện hoàn thành (điểm đạt từ <b>6/10</b>): <b>NV</b> cần hoàn thành mốc & có điểm đánh giá ≥ 6; <b>CHT</b> cần hoàn thành mốc & có điểm đánh giá GĐ 1, GĐ 2 và bài thu hoạch đều ≥ 6.</div>' +
     '<div class="stats" id="ss"></div>' +
     '<div class="card"><div class="btns" style="margin-bottom:10px"><button class="btn primary" id="bl" disabled>Sang tài khoản làm bài (0)</button><button class="btn danger" id="bd" disabled>Xóa đã chọn (0)</button></div><div class="filters"><div><label>Tìm kiếm</label><input id="fq" placeholder="Mã HS, họ tên, nơi HV"></div>' +
@@ -1440,6 +1442,10 @@ TV.trainees = function () {
   $('#ba').onclick = function () { traineeForm(st.all, load); };
   $('#f1').onchange = function () { st.from = this.value; st.page = 1; draw(); };
   $('#f2').onchange = function () { st.to = this.value; st.page = 1; draw(); };
+  $('#bdg').onclick = function () {
+    var rows = filtered(), chon = rows.filter(function (x) { return sel[x.TraineeID]; });
+    xuatDanhGia(chon.length ? chon : rows);
+  };
   $('#br').onclick = function () { trReport(filtered()); };
   $('#bx').onclick = function () {
     var cols = [['GD1_SCH', 'Lên lịch ĐG thực hành (GĐ1)'], ['GD1_EVAL', 'Ngày ĐG thực hành (GĐ1)'], ['TOPIC', 'Hạn giao đề tài'], ['SUBMIT', 'Hạn nộp bài thu hoạch'], ['GD2_SCH', 'Lên lịch ĐG thực hành (GĐ2)'], ['GD2_EVAL', 'Ngày ĐG thực hành (GĐ2)']].filter(function (c) {
