@@ -40,39 +40,102 @@ function xuatDanhGia(list) {
   };
 }
 
+/* Sửa trực tiếp XML của file mẫu (giữ nguyên định dạng gốc, không dựng lại file) */
+function napJSZip() {
+  if (window.JSZip) return Promise.resolve();
+  return new Promise(function (res, rej) {
+    var t = document.createElement('script');
+    t.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+    t.onload = res; t.onerror = function () { rej(new Error('Không tải được thư viện JSZip.')); };
+    document.head.appendChild(t);
+  });
+}
+
+function xmlText(v) {
+  return String(v == null ? '' : v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function dienSheet(xml, list) {
+  var rows = {}, last = MAU_DG_ROW + Math.max(list.length, MAU_DG_ROWS) - 1;
+  var data = /<sheetData>([\s\S]*)<\/sheetData>/.exec(xml)[1];
+  (data.match(/<row\b[^>]*?(\/>|>[\s\S]*?<\/row>)/g) || []).forEach(function (r) { rows[/ r="(\d+)"/.exec(r)[1]] = r; });
+  var cellRe = /<c\b[^>]*?(\/>|>[\s\S]*?<\/c>)/g;
+  var base = rows[MAU_DG_ROW + 1], style = {};
+  base.match(cellRe).forEach(function (c) { style[/ r="([A-Z]+)/.exec(c)[1]] = (/ s="(\d+)"/.exec(c) || [0, 0])[1]; });
+  var mauCells = {};
+  for (var n = MAU_DG_ROW; n <= last; n++) {
+    var trongMau = n < MAU_DG_ROW + MAU_DG_ROWS, cu = rows[n] ? rows[n].match(cellRe) || [] : [];
+    mauCells = {};
+    cu.forEach(function (c) { mauCells[/ r="([A-Z]+)/.exec(c)[1]] = c; });
+    var x = list[n - MAU_DG_ROW], val = {};
+    if (x) {
+      var words = String(x.FullName).trim().split(/\s+/), ten = words.pop();
+      val = { B: x.Code, C: words.join(' '), D: ten, E: x.Title, F: x.Place };
+    }
+    var cells = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(function (col) {
+      var s = (trongMau && mauCells[col] && / s="(\d+)"/.exec(mauCells[col]) || [0, style[col]])[1];
+      var head = '<c r="' + col + n + '" s="' + s + '"';
+      if (col === 'A') return head + '><f>ROW()-13</f><v>' + (n - 13) + '</v></c>';
+      return val[col] ? head + ' t="inlineStr"><is><t>' + xmlText(val[col]) + '</t></is></c>' : head + '/>';
+    }).join('');
+    var rest = cu.filter(function (c) { return !/ r="[A-G]\d/.test(c); }).join('');
+    var tag = trongMau ? /<row\b[^>]*?>/.exec(rows[n])[0].replace(/\/>$/, '>')
+      : /<row\b[^>]*?>/.exec(base)[0].replace(/ r="\d+"/, ' r="' + n + '"');
+    rows[n] = tag.replace(/ spans="[^"]*"/, '') + cells + rest + '</row>';
+  }
+  var body = Object.keys(rows).sort(function (a, b) { return a - b; }).map(function (k) { return rows[k]; }).join('');
+  return xml.replace(/<sheetData>[\s\S]*<\/sheetData>/, function () { return '<sheetData>' + body + '</sheetData>'; });
+}
+
 function ghiMauDanhGia(o) {
-  if (!window.ExcelJS) return Promise.reject(new Error('Không tải được thư viện ExcelJS.'));
-  var wb = new ExcelJS.Workbook();
-  return fetch(MAU_DG_URL, { cache: 'no-store' }).then(function (r) {
+  var list = o.items.slice().sort(function (a, b) {
+    return String(a.Place).localeCompare(String(b.Place), 'vi') || String(a.Code).localeCompare(String(b.Code));
+  });
+  var zip;
+  var doc = function (p) { return zip.file(p).async('string'); };
+  var sua = function (p, fn) { return doc(p).then(function (s) { zip.file(p, fn(s)); }); };
+  return napJSZip().then(function () { return fetch(MAU_DG_URL, { cache: 'no-store' }); }).then(function (r) {
     if (!r.ok) throw new Error('Không tìm thấy file mẫu ' + MAU_DG_URL + '.');
     return r.arrayBuffer();
-  }).then(function (buf) { return wb.xlsx.load(buf); }).then(function () {
-    var thua = wb.getWorksheet('Kangatang');          // sheet rác ẩn trong file mẫu
-    if (thua) wb.removeWorksheet(thua.id);
-    var ws = wb.getWorksheet('ĐG1');
-    if (!ws) throw new Error('File mẫu thiếu sheet ĐG1.');
-    ws.conditionalFormattings = [];                  // ExcelJS ghi thiếu rule "trùng giá trị" của mẫu → Excel báo lỗi
-    var list = o.items.slice().sort(function (a, b) {
-      return String(a.Place).localeCompare(String(b.Place), 'vi') || String(a.Code).localeCompare(String(b.Code));
-    });
-    var base = ws.getRow(MAU_DG_ROW + 1);
-    list.forEach(function (x, i) {
-      var n = MAU_DG_ROW + i, row = ws.getRow(n);
-      if (i >= MAU_DG_ROWS) {                         // quá số dòng mẫu: chép định dạng
-        row.height = base.height;
-        for (var c = 1; c <= 7; c++) row.getCell(c).style = JSON.parse(JSON.stringify(base.getCell(c).style));
-      }
-      var words = String(x.FullName).trim().split(/\s+/), ten = words.pop();
-      row.getCell(1).value = { formula: 'ROW()-13', result: i + 1 };
-      [x.Code, words.join(' '), ten, x.Title, x.Place].forEach(function (v, j) {
-        var cell = row.getCell(j + 2);
-        cell.value = v || '';
-        cell.alignment = Object.assign({}, cell.alignment, { shrinkToFit: true });
-      });
-    });
-    ws.pageSetup.printArea = 'A$1:G$' + (MAU_DG_ROW + Math.max(list.length, MAU_DG_ROWS) - 1);
-    return wb.xlsx.writeBuffer();
-  }).then(function (out) {
-    saveBlob('DS_danh_gia_' + o.gd + '_tuan_' + o.mon + '.xlsx', new Blob([out], { type: XLSX_MIME }));
+  }).then(function (buf) { return JSZip.loadAsync(buf); }).then(function (z) {
+    zip = z;
+    return Promise.all([doc('xl/workbook.xml'), doc('xl/_rels/workbook.xml.rels')]);
+  }).then(function (a) {
+    var wb = a[0], rels = a[1];
+    var target = function (name) {
+      var tag = (wb.match(/<sheet [^>]*\/>/g) || []).filter(function (t) { return t.indexOf('name="' + name + '"') >= 0; })[0];
+      if (!tag) return null;
+      var id = /r:id="([^"]+)"/.exec(tag)[1];
+      var rel = rels.match(/<Relationship [^>]*\/>/g).filter(function (t) { return t.indexOf('Id="' + id + '"') >= 0; })[0];
+      return { tag: tag, rel: rel, path: 'xl/' + /Target="(?:\/xl\/)?([^"]+)"/.exec(rel)[1], index: wb.match(/<sheet [^>]*\/>/g).indexOf(tag) };
+    };
+    var ds = target('ĐG1'), rac = target('Kangatang');
+    if (!ds) throw new Error('File mẫu thiếu sheet ĐG1.');
+    var idx = ds.index;
+    if (rac) {                                   // bỏ sheet rác ẩn
+      wb = wb.replace(rac.tag, '')
+        .replace(new RegExp('<definedName [^>]*localSheetId="' + rac.index + '"[^>]*>[^<]*</definedName>', 'g'), '')
+        .replace(/localSheetId="(\d+)"/g, function (m, i) { return 'localSheetId="' + (+i > rac.index ? i - 1 : i) + '"'; })
+        .replace(/ (firstSheet|activeTab)="\d+"/g, '');
+      rels = rels.replace(rac.rel, '');
+      zip.remove(rac.path);
+      if (rac.index < idx) idx--;
+    }
+    var lastRow = MAU_DG_ROW + Math.max(list.length, MAU_DG_ROWS) - 1;
+    wb = wb.replace(/<definedName [^>]*>#REF!<\/definedName>/g, '')
+      .replace(/(<definedName name="_xlnm\.Print_Area"[^>]*>[^<]*\$G\$)\d+/, '$1' + lastRow);
+    rels = rels.replace(/<Relationship [^>]*Target="[^"]*calcChain\.xml"[^>]*\/>/, '');
+    zip.remove('xl/calcChain.xml');
+    zip.file('xl/workbook.xml', wb);
+    zip.file('xl/_rels/workbook.xml.rels', rels);
+    return sua('[Content_Types].xml', function (s) {
+      s = s.replace(/<Override [^>]*calcChain\.xml"[^>]*\/>/, '');
+      return rac ? s.replace(new RegExp('<Override [^>]*PartName="/' + rac.path + '"[^>]*/>'), '') : s;
+    }).then(function () { return sua(ds.path, function (s) { return dienSheet(s, list); }); });
+  }).then(function () {
+    return zip.generateAsync({ type: 'blob', mimeType: XLSX_MIME, compression: 'DEFLATE' });
+  }).then(function (blob) {
+    saveBlob('DS_danh_gia_' + o.gd + '_tuan_' + o.mon + '.xlsx', blob);
   });
 }
