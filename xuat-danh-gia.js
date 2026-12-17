@@ -51,6 +51,7 @@ function ghiMauDanhGia(o) {
     if (thua) wb.removeWorksheet(thua.id);
     var ws = wb.getWorksheet('ĐG1');
     if (!ws) throw new Error('File mẫu thiếu sheet ĐG1.');
+    ws.conditionalFormattings = [];                  // ExcelJS ghi thiếu rule "trùng giá trị" của mẫu → Excel báo lỗi
     var list = o.items.slice().sort(function (a, b) {
       return String(a.Place).localeCompare(String(b.Place), 'vi') || String(a.Code).localeCompare(String(b.Code));
     });
