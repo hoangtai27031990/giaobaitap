@@ -29,7 +29,7 @@ function dotDanhGia(list) {
 function xuatDanhGia(list) {
   var dots = dotDanhGia(list);
   if (!dots.length) return toast('Chưa có đợt nào đến lịch đánh giá.', 'err');
-  var m = modal('Xuất danh sách đánh giá', '<label>Đợt đánh giá</label><select id="dd">' + dots.map(function (o, i) {
+  var m = modal('Xuất danh sách đánh giá (bản 3)', '<label>Đợt đánh giá</label><select id="dd">' + dots.map(function (o, i) {
     return '<option value="' + i + '">Giai đoạn ' + o.gd.slice(2) + ' · ĐG ' + fmtD(o.from) + (o.to !== o.from ? ' – ' + fmtD(o.to) : '') + ' · ' + o.items.length + ' HV</option>';
   }).join('') + '</select><div class="mf"><button class="btn" id="c">Hủy</button><button class="btn primary" id="k">Xuất Excel</button></div>');
   m.$('#c').onclick = m.close;
